@@ -1,0 +1,176 @@
+import Testing
+import Foundation
+@testable import MoleGUI
+
+@Suite("Formats")
+struct FormatTests {
+    @Test func moleSizes() {
+        #expect(Fmt.parseMoleSize("2.14GB") == 2_140_000_000)
+        #expect(Fmt.parseMoleSize("207.3KB") == 207_300)
+        #expect(Fmt.parseMoleSize("4KB") == 4_000)
+        #expect(Fmt.parseMoleSize("0B") == 0)
+        #expect(Fmt.parseMoleSize("6.05GB+") == 6_050_000_000)
+        #expect(Fmt.parseMoleSize("abc") == nil)
+    }
+
+    @Test func russianBytesAndPlurals() {
+        #expect(Fmt.bytes(6_060_000_000) == "6,06 ГБ")
+        #expect(Fmt.bytes(423_000_000) == "423 МБ")
+        #expect(Fmt.items(1) == "1 объект")
+        #expect(Fmt.items(3) == "3 объекта")
+        #expect(Fmt.items(11) == "11 объектов")
+        #expect(Fmt.items(22) == "22 объекта")
+    }
+
+    @Test func ansiIsStripped() {
+        #expect(Ansi.strip("\u{1B}[0;32m✓\u{1B}[0m Done") == "✓ Done")
+        #expect(Ansi.strip("spinner\rfinal") == "final")
+    }
+
+    @Test func rowDetailsInRussian() {
+        #expect(RU.detail("19 items, 2.14GB dry") == "19 объектов, 2,14 ГБ")
+        #expect(RU.label("Brave GPU cache") == "Кэш Brave GPU")
+        #expect(RU.label("Claude logs") == "Журналы Claude")
+    }
+}
+
+@Suite("Mole clean preview")
+struct CleanParserTests {
+    static let stdout = """
+    Clean Your Mac
+
+    ➤ User essentials
+      ○ User app cache · 19 items, 2.14GB dry
+      ○ Trash · would empty, 6 items
+
+    ➤ Developer tools
+      ○ pip cache · would clean
+      ○ uv cache · would clean
+      ○ Homebrew cleanup · would free 199.4MB
+        brotli 1.2.0 · 1.9MB
+
+    ➤ Large files
+      ⊙ Gradle caches · 1.45GB · ~/.gradle/caches
+
+    ======================================================================
+    Dry run complete - no changes made
+    Potential space: 6.05GB · 955 items
+    Skipped in this preview · Claude
+    """
+
+    static var ledger: String {
+        let h = NSHomeDirectory()
+        return """
+        # Mole Cleanup Preview - 2026-12-06 14:59:33
+
+        === User essentials ===
+        \(h)/Library/Caches/BraveSoftware  # 1.64GB
+        \(h)/Library/Caches/pip  # 3.2MB
+        \(h)/.Trash/LuLu.app  # 9.7MB
+        === Browsers ===
+        \(h)/Library/Caches/BraveSoftware/Brave-Browser/Default  # 1.64GB, counted under \(h)/Library/Caches/BraveSoftware
+        """
+    }
+
+    @Test func parsesSummaryAndSections() {
+        let r = CleanParser.parse(stdout: Self.stdout, ledger: Self.ledger)
+        #expect(r.potentialText == "6.05GB")
+        #expect(r.itemCount == 955)
+        #expect(r.deferred == ["Claude"])
+        #expect(r.hints.count == 1)
+        #expect(r.categories.map(\.name).contains("User essentials"))
+        let dev = r.categories.first { $0.name == "Developer tools" }
+        #expect(dev?.rows.first { $0.label == "Homebrew cleanup" }?.sub == ["brotli 1.2.0 · 1.9MB"])
+        #expect(dev?.groups.contains { $0.toolRoot == NSHomeDirectory() + "/.cache/uv" } == true)
+    }
+
+    @Test func toolAndTrashGroupsAreAllOrNothing() {
+        let r = CleanParser.parse(stdout: Self.stdout, ledger: Self.ledger)
+        let user = r.categories.first { $0.name == "User essentials" }!
+        #expect(user.groups.contains { $0.toolRoot == NSHomeDirectory() + "/.Trash" })
+        #expect(user.groups.contains { $0.toolRoot == NSHomeDirectory() + "/Library/Caches/pip" })
+    }
+
+    @Test func countedUnderIsNotCountedTwice() {
+        let items = CleanParser.parseLedger(Self.ledger).flatMap(\.1)
+        #expect(items.filter { $0.countedUnder != nil }.count == 1)
+        let groups = CleanParser.groupItems(items)
+        let total = groups.reduce(Int64(0)) { $0 + CleanParser.size(of: $1) }
+        #expect(total == 1_640_000_000 + 3_200_000 + 9_700_000)
+    }
+}
+
+@Suite("Protection and whitelist")
+struct ProtectionTests {
+    @Test func protectedFoldersCoverChildrenAndParents() {
+        let h = NSHomeDirectory()
+        #expect(Protection.isProtected(h + "/.cache/codebase-memory-mcp"))
+        #expect(Protection.isProtected(h + "/.cache/codebase-memory-mcp/index.db"))
+        #expect(Protection.isProtected(h + "/Library/Application Support"))      // parent of Claude's data
+        #expect(Protection.isProtected(h + "/.android/avd/test.avd"))
+        #expect(!Protection.isProtected(h + "/Library/Caches/BraveSoftware"))
+    }
+
+    @Test func whitelistRejectsWhatMoleRejects() {
+        #expect(Whitelist.canExclude("/Users/x/Library/Caches/Foo"))
+        #expect(!Whitelist.canExclude("relative/path"))
+        #expect(!Whitelist.canExclude("/a/../b"))
+        #expect(!Whitelist.canExclude("/a//b"))
+        #expect(!Whitelist.canExclude("/a/$HOME/b"))
+    }
+}
+
+@Suite("Uninstall finder")
+struct FinderTests {
+    let finder = LeftoverFinder(app: InstalledApp(path: "/Applications/Android File Transfer.app", name: "Android File Transfer",
+                                                  bundleID: "com.google.android.mtpviewer", version: "1.0.12",
+                                                  executable: "Android File Transfer", bundleName: "Android File Transfer", group: .system))
+
+    @Test func bundleIDMatchesOnlyWholeParts() {
+        #expect(finder.matchesID("com.google.android.mtpviewer.plist"))
+        #expect(finder.matchesID("group.com.google.android.mtpviewer"))
+        #expect(finder.matchesID("com.google.android.mtpviewer.savedState"))
+        #expect(!finder.matchesID("com.google.android.mtpviewerx"))
+        #expect(!finder.matchesID("com.google.Chrome"))
+    }
+
+    @Test func namesMatchExactly() {
+        #expect(finder.matchesName("Android File Transfer"))
+        #expect(finder.matchesName("AndroidFileTransfer"))
+        #expect(!finder.matchesName("Android"))
+    }
+
+    @Test func trashSafetyRules() {
+        let h = NSHomeDirectory()
+        #expect(FileTools.isSafeToTrash(h + "/Downloads/big.iso"))
+        #expect(!FileTools.isSafeToTrash(h + "/Library"))
+        #expect(!FileTools.isSafeToTrash("/System/Library"))
+        #expect(!FileTools.isSafeToTrash(h + "/Downloads/Some.app"))
+        #expect(!FileTools.isSafeToTrash(h + "/.gradle/caches"))
+        #expect(!FileTools.isSafeToTrash(h + "/.local/bin/codebase-memory-mcp"))
+        #expect(!FileTools.isSafeToTrash(h + "/Library/Caches/foo"))
+        #expect(FileTools.isSafeToTrash(h + "/ai/model.gguf"))
+    }
+}
+
+@Suite("Layout and Homebrew")
+struct MiscTests {
+    @Test func treemapFillsTheRectangle() {
+        let tiles = Treemap.layout([50, 30, 15, 5], in: CGRect(x: 0, y: 0, width: 400, height: 200))
+        #expect(tiles.count == 4)
+        let area = tiles.reduce(0.0) { $0 + Double($1.rect.width * $1.rect.height) }
+        #expect(abs(area - 80_000) < 1)
+        #expect(tiles.allSatisfy { $0.rect.maxX <= 400.5 && $0.rect.maxY <= 200.5 })
+    }
+
+    @Test func brewOutdatedJSON() {
+        let json = """
+        {"formulae":[{"name":"ada-url","installed_versions":["4.0.0_1"],"current_version":"4.1.1_1"}],
+         "casks":[{"name":"stats","installed_versions":"3.1.1","current_version":"3.1.2"}]}
+        """
+        let list = BrewModel.parse(json)
+        #expect(list.count == 2)
+        #expect(list.first?.cask == true && list.first?.name == "stats" && list.first?.latest == "3.1.2")
+        #expect(list.last?.installed == "4.0.0_1")
+    }
+}

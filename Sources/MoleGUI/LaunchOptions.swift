@@ -1,0 +1,118 @@
+import AppKit
+
+/// Launch arguments used to open a given screen and save a picture of the window
+/// (for checking the interface without screen-recording permission), e.g.
+///   MoleGUI --screen clean --scan --snapshot /tmp/clean.png --snapshot-wait clean --quit
+@MainActor
+enum LaunchOptions {
+    static var args: [String] { CommandLine.arguments }
+
+    static func value(_ name: String) -> String? {
+        guard let i = args.firstIndex(of: name), i + 1 < args.count else { return nil }
+        return args[i + 1]
+    }
+
+    static func has(_ name: String) -> Bool { args.contains(name) }
+
+    static func apply(app: AppState, clean: CleanModel, analyze: AnalyzeModel, uninstall: UninstallModel) {
+        if let s = value("--screen"), let screen = Screen(rawValue: s) { app.screen = screen }
+        if has("--scan") { clean.startScan() }
+        if has("--orphans") { uninstall.tab = .orphans }
+        if has("--updates") { uninstall.tab = .updates }
+        if has("--map") { analyze.mapMode = true }
+        if let t = value("--analyze-tab") {
+            if t == "big" { analyze.tab = .big; analyze.bigMinMB = 100; analyze.scanBig() }
+            if t == "dupes" { analyze.tab = .dupes; analyze.scanDupes() }
+        }
+        if has("--write-terminal-scripts") {
+            TerminalLauncher.systemClean(excluding: [NSHomeDirectory() + "/Library/Caches/com.example.updater", NSHomeDirectory() + "/.Trash"])
+            TerminalLauncher.uninstall(name: "O'Brien Test", dataFlag: "--keep-data")
+            NSApp.terminate(nil)
+        }
+        if let p = value("--analyze") { analyze.open(p == "all" ? nil : p) }
+        if let name = value("--uninstall-preview") {
+            uninstall.load()
+            Task {
+                for _ in 0..<120 where uninstall.apps.isEmpty { try? await Task.sleep(nanoseconds: 500_000_000) }
+                if let a = uninstall.apps.first(where: { $0.name == name }) { uninstall.selected = a }
+            }
+        }
+        guard let out = value("--snapshot") else { return }
+        let wait = value("--snapshot-wait") ?? "none"
+        let extra = Double(value("--snapshot-delay") ?? "2") ?? 2
+        Task {
+            let deadline = Date().addingTimeInterval(240)
+            while Date() < deadline && !ready(wait, clean: clean, analyze: analyze, uninstall: uninstall) {
+                try? await Task.sleep(nanoseconds: 500_000_000)
+            }
+            if has("--confirm") && clean.phase == .preview { clean.showConfirm = true }
+            if let n = value("--uncheck"), let scan = clean.scan {
+                // Demo of partial selection: uncheck the first N groups of the selected category.
+                let cat = scan.categories.first { $0.id == clean.selectedCategory }
+                for g in (cat?.groups ?? []).prefix(Int(n) ?? 0) { clean.setGroup(g, on: false) }
+            }
+            try? await Task.sleep(nanoseconds: UInt64(extra * 1_000_000_000))
+            Snapshotter.shared.capture(to: out)
+            if has("--quit") {
+                clean.showConfirm = false  // an open sheet would block quitting
+                try? await Task.sleep(nanoseconds: 700_000_000)
+                NSApp.terminate(nil)
+            }
+        }
+    }
+
+    static func ready(_ what: String, clean: CleanModel, analyze: AnalyzeModel, uninstall: UninstallModel) -> Bool {
+        switch what {
+        case "clean": return clean.phase == .preview
+        case "analyze": return !analyze.stack.isEmpty && analyze.loadingPath == nil
+        case "uninstall": return !uninstall.files.isEmpty && !uninstall.scanning && uninstall.sizes.count > 5
+        case "orphans": return !uninstall.orphansLoading && !uninstall.orphans.isEmpty
+        case "optimize": return !(AppDelegate.shared?.optimize.tasks.isEmpty ?? true)
+        case "big": return !analyze.bigLoading && !analyze.bigFiles.isEmpty
+        case "dupes": return !analyze.dupesLoading
+        case "security": return !(AppDelegate.shared?.security.loading ?? true) && !(AppDelegate.shared?.security.checks.isEmpty ?? true)
+        case "brew": return !(AppDelegate.shared?.brew.loading ?? true) && AppDelegate.shared?.brew.checkedAt != nil
+        case "apps": return !uninstall.apps.isEmpty
+        default: return true
+        }
+    }
+}
+
+@MainActor
+final class Snapshotter {
+    static let shared = Snapshotter()
+    weak var window: NSWindow?
+
+    @discardableResult
+    func capture(to path: String) -> Bool {
+        guard let window, let view = window.contentView?.superview ?? window.contentView else { return false }
+        guard var image = render(view) else { return false }
+        // A confirmation sheet is its own window: draw it on top where macOS shows it.
+        if let sheet = window.attachedSheet, let sheetView = sheet.contentView?.superview ?? sheet.contentView,
+           let sheetImage = render(sheetView) {
+            let scale = image.size.width / view.bounds.width
+            let composed = NSImage(size: image.size)
+            composed.lockFocus()
+            image.draw(at: .zero, from: .zero, operation: .copy, fraction: 1)
+            NSColor.black.withAlphaComponent(0.25).setFill()
+            NSRect(origin: .zero, size: image.size).fill(using: .sourceAtop)
+            let origin = NSPoint(x: (sheet.frame.minX - window.frame.minX) * scale,
+                                 y: (sheet.frame.minY - window.frame.minY) * scale)
+            sheetImage.draw(in: NSRect(origin: origin, size: NSSize(width: sheet.frame.width * scale, height: sheet.frame.height * scale)))
+            composed.unlockFocus()
+            image = composed
+        }
+        guard let tiff = image.tiffRepresentation, let rep = NSBitmapImageRep(data: tiff),
+              let data = rep.representation(using: .png, properties: [:]) else { return false }
+        return (try? data.write(to: URL(fileURLWithPath: path))) != nil
+    }
+
+    private func render(_ view: NSView) -> NSImage? {
+        let rect = view.bounds
+        guard let rep = view.bitmapImageRepForCachingDisplay(in: rect) else { return nil }
+        view.cacheDisplay(in: rect, to: rep)
+        let img = NSImage(size: NSSize(width: rep.pixelsWide, height: rep.pixelsHigh))
+        img.addRepresentation(rep)
+        return img
+    }
+}
