@@ -36,7 +36,7 @@ struct CategoryDetail: View {
         HStack(alignment: .top, spacing: 12) {
             AppIconTile(symbol: category.info.symbol, tint: Screen.clean.tint, size: 40)
             VStack(alignment: .leading, spacing: 4) {
-                Text(category.info.title).font(.title3.weight(.bold))
+                Text(loc: category.info.title).font(.title3.weight(.bold))
                 if !category.info.note.isEmpty {
                     Text(category.info.note).font(.callout).foregroundStyle(.white.opacity(0.65))
                 }

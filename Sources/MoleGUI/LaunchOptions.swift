@@ -20,6 +20,7 @@ enum LaunchOptions {
         if has("--orphans") { uninstall.tab = .orphans }
         if has("--updates") { uninstall.tab = .updates }
         if has("--map") { analyze.mapMode = true }
+        if let t = value("--clean-tab"), let tab = MoleTab.allCases.first(where: { "\($0)" == t }) { AppDelegate.shared?.tools.tab = tab }
         if let t = value("--analyze-tab") {
             if t == "big" { analyze.tab = .big; analyze.bigMinMB = 100; analyze.scanBig() }
             if t == "dupes" { analyze.tab = .dupes; analyze.scanDupes() }
@@ -27,9 +28,19 @@ enum LaunchOptions {
         if has("--write-terminal-scripts") {
             TerminalLauncher.systemClean(excluding: [NSHomeDirectory() + "/Library/Caches/com.example.updater", NSHomeDirectory() + "/.Trash"])
             TerminalLauncher.uninstall(name: "O'Brien Test", dataFlag: "--keep-data")
-            NSApp.terminate(nil)
+            AppDelegate.shared?.quitForReal()
         }
         if let p = value("--analyze") { analyze.open(p == "all" ? nil : p) }
+        if let file = value("--threat-report") {
+            // Developer check of «Следы заражения» on this Mac: plain text, then quit.
+            Task.detached {
+                let lines = ThreatScan.run().map { f in
+                    "[\(f.level)] \(f.title) — \(f.location)\n    \(f.excerpt)\n    \(f.why)"
+                }
+                try? lines.joined(separator: "\n").write(toFile: file, atomically: true, encoding: .utf8)
+                await MainActor.run { AppDelegate.shared?.quitForReal() }
+            }
+        }
         if let name = value("--uninstall-preview") {
             uninstall.load()
             Task {
@@ -56,7 +67,7 @@ enum LaunchOptions {
             if has("--quit") {
                 clean.showConfirm = false  // an open sheet would block quitting
                 try? await Task.sleep(nanoseconds: 700_000_000)
-                NSApp.terminate(nil)
+                AppDelegate.shared?.quitForReal()
             }
         }
     }

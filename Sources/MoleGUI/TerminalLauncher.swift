@@ -67,6 +67,15 @@ enum TerminalLauncher {
         """)
     }
 
+    static func slim() {
+        run(name: "mole-slim", body: """
+        echo "Mole: удаление кода для Intel из универсальных программ (mo slim)."
+        echo "Отметьте программы Пробелом и нажмите Enter. Оригиналы уходят в Корзину. Перед этим закройте эти программы."
+        echo
+        \(quote(mo)) slim
+        """)
+    }
+
     static func brewUpgrade(name: String, cask: Bool) {
         run(name: "brew-upgrade", body: """
         echo "Homebrew: обновление \(quote(name)). Если нужен пароль администратора, его спросит sudo здесь."

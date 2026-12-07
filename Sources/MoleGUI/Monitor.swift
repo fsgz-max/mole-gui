@@ -1,4 +1,5 @@
 import SwiftUI
+import AppKit
 import UserNotifications
 
 @MainActor
@@ -9,6 +10,8 @@ final class MonitorSettings: ObservableObject {
     @Published var style: [MonitorModule: WidgetStyle] = [:] { didSet { save() } }
     @Published var interval: Double { didSet { save() } }
     @Published var hideDock: Bool { didSet { save() } }
+    /// On (default): a Dock icon while the window is open. Off: menu bar only, like Stats.
+    @Published var dockIcon: Bool { didSet { save(); AppDelegate.shared?.applyDockPolicy() } }
     @Published var cpuAbove: Int { didSet { save() } }
     @Published var ramAbove: Int { didSet { save() } }
     @Published var tempAbove: Int { didSet { save() } }
@@ -51,6 +54,7 @@ final class MonitorSettings: ObservableObject {
     init() {
         interval = d.object(forKey: "monitor.interval") as? Double ?? 2
         hideDock = d.object(forKey: "monitor.hideDock") as? Bool ?? true
+        dockIcon = d.object(forKey: "monitor.dockWhenOpen") as? Bool ?? true
         cpuAbove = d.integer(forKey: "monitor.cpuAbove")
         ramAbove = d.integer(forKey: "monitor.ramAbove")
         tempAbove = d.integer(forKey: "monitor.tempAbove")
@@ -142,6 +146,7 @@ final class MonitorSettings: ObservableObject {
         for (m, v) in style { d.set(v.rawValue, forKey: "monitor.style.\(m.rawValue)") }
         d.set(interval, forKey: "monitor.interval")
         d.set(hideDock, forKey: "monitor.hideDock")
+        d.set(dockIcon, forKey: "monitor.dockWhenOpen")
         d.set(cpuAbove, forKey: "monitor.cpuAbove")
         d.set(ramAbove, forKey: "monitor.ramAbove")
         d.set(tempAbove, forKey: "monitor.tempAbove")
@@ -198,6 +203,7 @@ final class SystemMonitor: ObservableObject {
     @Published var perf = PerfReader.Sample()
     @Published var gpuProcs: [ProcessUsage] = []
     @Published var diskProcs: [ProcessUsage] = []
+    @Published var netProcs: [ProcessUsage] = []
 
     let longHistory = LongHistory()
     private var lastBatteryRead = Date.distantPast
@@ -212,6 +218,7 @@ final class SystemMonitor: ObservableObject {
     private let perfReader = PerfReader()
     private let gpuProcReader = GPUProcessReader()
     private let diskProcReader = DiskProcessReader()
+    private let netProcReader = NetProcessReader()
     private var sensorReader: SensorReader?
     private var timer: Timer?
     private var lastNet: (rx: UInt64, tx: UInt64, at: Date)?
@@ -230,6 +237,7 @@ final class SystemMonitor: ObservableObject {
             let reader = SensorReader()
             DispatchQueue.main.async { self?.sensorReader = reader }
         }
+        observeVisibility()
     }
 
     var cpuTemp: Double? { SensorReader.summary(sensors).first { $0.name == "Процессор" }?.celsius }
@@ -242,8 +250,48 @@ final class SystemMonitor: ObservableObject {
         return max(1, onBattery && settings.batteryInterval > 0 ? max(settings.batteryInterval, settings.interval) : settings.interval)
     }
 
+    // MARK: Pause while nobody can see the menu bar
+
+    /// Screens asleep, screen locked or another user's session in front: no samples, no redraws.
+    @Published private(set) var paused = false
+    private var screensAsleep = false, locked = false, sessionInactive = false
+    private var pauseObservers: [NSObjectProtocol] = []
+
+    private func observeVisibility() {
+        let ws = NSWorkspace.shared.notificationCenter
+        let dist = DistributedNotificationCenter.default()
+        func on(_ c: NotificationCenter, _ name: Notification.Name, _ f: @escaping @MainActor (SystemMonitor) -> Void) {
+            pauseObservers.append(c.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                Task { @MainActor in if let self { f(self); self.updatePaused() } }
+            })
+        }
+        on(ws, NSWorkspace.screensDidSleepNotification) { $0.screensAsleep = true }
+        on(ws, NSWorkspace.screensDidWakeNotification) { $0.screensAsleep = false }
+        on(ws, NSWorkspace.sessionDidResignActiveNotification) { $0.sessionInactive = true }
+        on(ws, NSWorkspace.sessionDidBecomeActiveNotification) { $0.sessionInactive = false }
+        on(dist, Notification.Name("com.apple.screenIsLocked")) { $0.locked = true }
+        on(dist, Notification.Name("com.apple.screenIsUnlocked")) { $0.locked = false }
+    }
+
+    private func updatePaused() {
+        let p = screensAsleep || locked || sessionInactive
+        guard p != paused else { return }
+        paused = p
+        if p {
+            timer?.invalidate()
+            timer = nil
+            saveHistory()
+        } else {
+            // Rates need two fresh readings: the gap while paused is not a speed.
+            lastNet = nil
+            lastDisk = nil
+            start()
+        }
+    }
+
     func start() {
         timer?.invalidate()
+        guard !paused else { return }
         sample()
         timerInterval = effectiveInterval
         timer = Timer.scheduledTimer(withTimeInterval: timerInterval, repeats: true) { [weak self] _ in
@@ -280,7 +328,7 @@ final class SystemMonitor: ObservableObject {
         let detail = detailModule
         let sensors = sensorReader
         let cpuReader = cpuReader
-        let perfReader = perfReader, gpuProcReader = gpuProcReader, diskProcReader = diskProcReader
+        let perfReader = perfReader, gpuProcReader = gpuProcReader, diskProcReader = diskProcReader, netProcReader = netProcReader
         let s = settings, all = fullSampling
         func need(_ m: MonitorModule) -> Bool { all || s.isOn(m) || detail == m }
         let needGPU = need(.gpu)
@@ -296,6 +344,7 @@ final class SystemMonitor: ObservableObject {
             let perf = needPerf ? perfReader.read() : nil
             let gpuP = detail == .gpu ? gpuProcReader.read() : nil
             let diskP = detail == .disk ? diskProcReader.read() : nil
+            let netP = detail == .network ? netProcReader.read() : nil
             let cpu = cpuReader.read()
             let mem = MemoryReader.read()
             let gpu = needGPU ? GPUReader.read() : nil
@@ -313,6 +362,7 @@ final class SystemMonitor: ObservableObject {
                 if let perf { self?.perf = perf }
                 if let gpuP { self?.gpuProcs = gpuP }
                 if let diskP { self?.diskProcs = diskP }
+                if let netP { self?.netProcs = netP }
                 self?.apply(cpu: cpu, mem: mem, gpu: gpu, bat: bat, disk: disk, io: io, net: net, addr: addr,
                             temps: temps, bt: bt, procsCPU: procsCPU, procsMem: procsMem)
             }

@@ -81,7 +81,7 @@ struct ModulePopover: View {
 
     func loadColumn(_ title: String, _ v: Double) -> some View {
         VStack(spacing: 2) {
-            Text(title).font(.system(size: 12.5)).foregroundStyle(PopupColor.secondary)
+            Text(loc: title).font(.system(size: 12.5)).foregroundStyle(PopupColor.secondary)
             Text(Fmt.number(v, digits: 2)).font(.system(size: 19, weight: .medium)).monospacedDigit()
         }
         .frame(maxWidth: .infinity)
@@ -224,8 +224,16 @@ struct ModulePopover: View {
             }
             SectionTitle("История использования")
             MirrorChart(up: monitor.values("netTx"), down: monitor.values("netRx"), label: { Speed.text($0) }, flow: monitor.flow)
+            SectionTitle("Топ процессы")
+            ProcessTable(rows: monitor.netProcs.map { .init(id: $0.pid, name: $0.name, value: Speed.text($0.value), value2: Speed.text($0.value2)) },
+                         count: 6, columns: ("Загрузка", "Отдача"))
             SectionTitle("Подробности")
             VStack(spacing: 7) {
+                let today = monitor.longHistory.netDays[LongHistory.day(Date())]
+                if let today {
+                    DetailRow(color: PopupColor.blue, title: "Сегодня загружено:", value: Fmt.bytes(today.rx))
+                    DetailRow(color: PopupColor.red, title: "Сегодня отдано:", value: Fmt.bytes(today.tx))
+                }
                 DetailRow(color: PopupColor.blue, title: "Всего загружено:", value: Fmt.bytes(Int64(monitor.netTotal.rx)))
                 DetailRow(color: PopupColor.red, title: "Всего отдано:", value: Fmt.bytes(Int64(monitor.netTotal.tx)))
                 ForEach(monitor.addresses.sorted(by: { $0.key < $1.key }), id: \.key) { name, ip in
@@ -237,7 +245,7 @@ struct ModulePopover: View {
 
     func bigValue(_ title: String, _ value: String, _ color: Color) -> some View {
         VStack(spacing: 4) {
-            HStack(spacing: 5) { Circle().fill(color).frame(width: 8, height: 8); Text(title).font(.system(size: 12.5)).foregroundStyle(PopupColor.secondary) }
+            HStack(spacing: 5) { Circle().fill(color).frame(width: 8, height: 8); Text(loc: title).font(.system(size: 12.5)).foregroundStyle(PopupColor.secondary) }
             Text(value).font(.system(size: 20, weight: .medium)).monospacedDigit()
         }
         .frame(maxWidth: .infinity)
@@ -322,7 +330,7 @@ enum AppBridge {
     static weak var appState: AppState?
 
     static func showMain(_ screen: Screen) {
-        NSApp.setActivationPolicy(.regular)
+        NSApp.setActivationPolicy(AppDelegate.shared?.dockPolicy ?? .regular)
         appState?.screen = screen
         if let w = NSApp.windows.first(where: { $0.identifier?.rawValue == "main" }), w.isVisible {
             w.makeKeyAndOrderFront(nil)

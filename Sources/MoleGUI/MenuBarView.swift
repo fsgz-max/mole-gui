@@ -78,13 +78,16 @@ struct MenuBarView: View {
                         Text("Графики в окнах показателей плавно текут, как в Stats. Выключите, чтобы экономить процессор.").font(.caption).foregroundStyle(.white.opacity(0.55))
                     }
                 }
-                Toggle(isOn: $settings.hideDock) {
+                Toggle(isOn: $settings.dockIcon) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Убирать значок из Dock, когда окно закрыто")
-                        Text("Mole GUI останется работать в строке меню, как Stats.").font(.caption).foregroundStyle(.white.opacity(0.55))
+                        Text("Показывать значок в Dock, пока открыто окно")
+                        Text("«Завершить» в Dock и ⌘Q только закрывают окно: показатели в строке меню продолжают работать. Выключить всё — правый клик по показателям → «Выйти из Mole GUI».")
+                            .font(.caption).foregroundStyle(.white.opacity(0.55))
                     }
                 }
-                Button("Выйти из Mole GUI") { NSApp.terminate(nil) }.buttonStyle(PillButtonStyle())
+                UpdateSettingsRow()
+                LanguageRow()
+                Button("Выйти полностью (выключить показатели)") { AppDelegate.shared?.quitForReal() }.buttonStyle(PillButtonStyle())
             }
             .toggleStyle(.switch)
         }
@@ -124,7 +127,7 @@ struct MenuBarView: View {
 
     func threshold(_ title: String, _ value: Binding<Int>, _ options: [Int], _ unit: String) -> some View {
         HStack {
-            Text(title).foregroundStyle(.white.opacity(0.75))
+            Text(loc: title).foregroundStyle(.white.opacity(0.75))
             Spacer()
             Picker("", selection: Binding(get: { value.wrappedValue }, set: { v in
                 value.wrappedValue = v
@@ -281,7 +284,7 @@ struct LookSlider: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            Text(title).font(compact ? .caption : .callout).foregroundStyle(.white.opacity(0.75))
+            Text(loc: title).font(compact ? .caption : .callout).foregroundStyle(.white.opacity(0.75))
                 .frame(width: compact ? 48 : 190, alignment: .leading)
             Slider(value: $value, in: range, step: step).controlSize(compact ? .mini : .small)
             Text(value == 0 && zeroText != nil ? zeroText! : (Fmt.number(value, digits: step < 1 ? 1 : 0) + " " + unit))
@@ -318,7 +321,7 @@ struct ColorModeRow: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            Text(title).font(.callout).foregroundStyle(.white.opacity(0.75)).frame(width: 120, alignment: .leading)
+            Text(loc: title).font(.callout).foregroundStyle(.white.opacity(0.75)).frame(width: 120, alignment: .leading)
             Picker("", selection: $mode) {
                 ForEach(TextColorMode.allCases) { Text($0.title).tag($0) }
             }

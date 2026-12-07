@@ -55,21 +55,42 @@ final class CleanModel: ObservableObject {
 
     // MARK: Scan (dry run)
 
-    func startScan() {
+    /// Set by a quiet background preview: the screen keeps showing the old result until the new one is ready.
+    @Published private(set) var quietScanning = false
+
+    func startScan(quiet: Bool = false) {
         guard !busy else { return }
-        phase = .scanning
+        if quietScanning {
+            // The button while a quiet preview runs: show that run instead of starting a second one.
+            if !quiet { phase = .scanning; startedAt = Date(); progressLines = []; sectionsSeen = 0 }
+            return
+        }
+        if quiet {
+            quietScanning = true
+        } else {
+            phase = .scanning
+        }
         progressLines = []
         sectionsSeen = 0
         startedAt = Date()
         try? Whitelist.ensureProtected()
-        let job = MoleJob(args: ["clean", "--dry-run"]) { [weak self] line in self?.onLine(line) }
+        let job = MoleJob(args: ["clean", "--dry-run"]) { [weak self] line in
+            MainActor.assumeIsolated { if self?.phase == .scanning { self?.onLine(line) } }
+        }
         self.job = job
         Task {
             let out = await job.run()
             self.job = nil
-            if job.wasCancelled { self.phase = self.scan == nil ? .idle : .preview; return }
+            self.quietScanning = false
+            let shown = self.phase == .scanning
+            if job.wasCancelled { if shown { self.phase = self.scan == nil ? .idle : .preview }; return }
             guard out.ok || out.stdout.contains("Dry run complete") else {
-                self.phase = .failed(out.stderr.isEmpty ? "Mole завершился с кодом \(out.status)" : out.stderr)
+                if shown { self.phase = .failed(out.stderr.isEmpty ? "Mole завершился с кодом \(out.status)" : out.stderr) }
+                return
+            }
+            // The user started choosing while the quiet preview ran: keep what is on screen.
+            if !shown && (self.busy || !self.excluded.isEmpty || self.showConfirm) {
+                self.lastSummary = CleanParser.lastLedgerSummary()
                 return
             }
             let ledger = (try? String(contentsOfFile: NSHomeDirectory() + "/.config/mole/clean-list.txt", encoding: .utf8)) ?? ""

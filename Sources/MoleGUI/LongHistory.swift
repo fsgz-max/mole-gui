@@ -5,10 +5,22 @@ import SwiftUI
 final class LongHistory: ObservableObject {
     struct Point: Codable, Hashable { let t: Double; let v: Double }
     struct BatteryDay: Codable, Hashable { let health: Int; let cycles: Int }
-    private struct Stored: Codable { var series: [String: [Point]]; var battery: [String: BatteryDay] }
+    struct NetDay: Codable, Hashable { var rx: Int64 = 0; var tx: Int64 = 0 }
+    private struct Stored: Codable {
+        var series: [String: [Point]]
+        var battery: [String: BatteryDay]
+        var disk: [String: Int64]?
+        var net: [String: NetDay]?
+    }
 
     @Published private(set) var series: [String: [Point]] = [:]
     @Published private(set) var battery: [String: BatteryDay] = [:]
+    /// Free disk space, the last reading of each day.
+    @Published private(set) var diskFree: [String: Int64] = [:]
+    /// Bytes received and sent over Wi-Fi/Ethernet per day, while the app runs.
+    @Published private(set) var netDays: [String: NetDay] = [:]
+    private var lastCounters: (rx: UInt64, tx: UInt64)?
+    private var lastDiskRead = Date.distantPast
     private var acc: [String: (sum: Double, n: Int)] = [:]
     private var minuteStart = Date()
     private var lastSave = Date()
@@ -37,11 +49,53 @@ final class LongHistory: ObservableObject {
         }
         acc = [:]
         minuteStart = now
+        let today = Self.day(now)
         if b.present, let h = b.healthPercent {
-            battery[Self.day(now)] = BatteryDay(health: h, cycles: b.cycles ?? 0)
-            if battery.count > 400 { for k in battery.keys.sorted().prefix(battery.count - 400) { battery.removeValue(forKey: k) } }
+            battery[today] = BatteryDay(health: h, cycles: b.cycles ?? 0)
+            Self.trim(&battery)
         }
+        if now.timeIntervalSince(lastDiskRead) >= 600 {
+            lastDiskRead = now
+            let d = DiskSpace.read()
+            if d.total > 0 { diskFree[today] = d.free; Self.trim(&diskFree) }
+        }
+        let counters = NetworkReader.counters().filter { NetworkReader.isPhysical($0.key) }.values
+        let rx = counters.reduce(UInt64(0)) { $0 + $1.rx }, tx = counters.reduce(UInt64(0)) { $0 + $1.tx }
+        if let l = lastCounters {
+            // Counters start again from zero after a reboot or when an interface comes back.
+            let drx = rx >= l.rx ? rx - l.rx : rx, dtx = tx >= l.tx ? tx - l.tx : tx
+            var day = netDays[today] ?? NetDay()
+            day.rx += Int64(clamping: drx)
+            day.tx += Int64(clamping: dtx)
+            netDays[today] = day
+            Self.trim(&netDays)
+        }
+        lastCounters = (rx, tx)
         if now.timeIntervalSince(lastSave) > 600 { save() }
+    }
+
+    private static func trim<V>(_ dict: inout [String: V], keep: Int = 400) {
+        guard dict.count > keep else { return }
+        for k in dict.keys.sorted().prefix(dict.count - keep) { dict.removeValue(forKey: k) }
+    }
+
+    /// Change of free space per day over the last 30 days (least squares) and, when it shrinks, days until it runs out.
+    /// Needs readings from at least 5 different days.
+    func diskTrend(now: Date = Date()) -> (perDay: Double, daysLeft: Int?)? {
+        let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd"
+        let pts = diskFree.compactMap { k, v -> (Double, Double)? in
+            guard let d = f.date(from: k), now.timeIntervalSince(d) < 31 * 86400 else { return nil }
+            return (d.timeIntervalSince1970 / 86400, Double(v))
+        }
+        guard pts.count >= 5 else { return nil }
+        let n = Double(pts.count)
+        let mx = pts.reduce(0) { $0 + $1.0 } / n, my = pts.reduce(0) { $0 + $1.1 } / n
+        let sxx = pts.reduce(0) { $0 + ($1.0 - mx) * ($1.0 - mx) }
+        guard sxx > 0 else { return nil }
+        let slope = pts.reduce(0) { $0 + ($1.0 - mx) * ($1.1 - my) } / sxx
+        let latest = pts.max { $0.0 < $1.0 }?.1 ?? 0
+        let left = slope < -50_000_000 ? Int(latest / -slope) : nil
+        return (slope, left)
     }
 
     static func day(_ d: Date) -> String {
@@ -51,7 +105,9 @@ final class LongHistory: ObservableObject {
     func save() {
         lastSave = Date()
         try? FileManager.default.createDirectory(at: Whitelist.supportDir, withIntermediateDirectories: true)
-        if let data = try? JSONEncoder().encode(Stored(series: series, battery: battery)) { try? data.write(to: Self.file) }
+        if let data = try? JSONEncoder().encode(Stored(series: series, battery: battery, disk: diskFree, net: netDays)) {
+            try? data.write(to: Self.file)
+        }
     }
 
     private func load() {
@@ -59,7 +115,12 @@ final class LongHistory: ObservableObject {
         let cutoff = Date().timeIntervalSince1970 - 86400
         series = s.series.mapValues { $0.filter { $0.t >= cutoff } }
         battery = s.battery
+        diskFree = s.disk ?? [:]
+        netDays = s.net ?? [:]
     }
+
+    /// Seeds data for tests and the developer snapshot.
+    func setDiskFree(_ v: [String: Int64]) { diskFree = v }
 
     /// Values spread over 24 h: one slot per minute, empty minutes stay at the previous value.
     func dayValues(_ key: String) -> [Double] {
@@ -93,7 +154,7 @@ struct HistoryCard: View {
                     Label("История за сутки", systemImage: "chart.xyaxis.line").font(.headline)
                     Spacer()
                     Picker("", selection: $key) {
-                        ForEach(Self.titles, id: \.0) { Text($0.1).tag($0.0) }
+                        ForEach(Self.titles, id: \.0) { Text(loc: $0.1).tag($0.0) }
                     }
                     .labelsHidden().pickerStyle(.segmented).frame(width: 560)
                 }

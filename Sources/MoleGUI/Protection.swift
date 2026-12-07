@@ -215,7 +215,7 @@ enum Whitelist {
     static func cleanRunning() -> Bool {
         let p = Process()
         p.executableURL = URL(fileURLWithPath: "/usr/bin/pgrep")
-        p.arguments = ["-f", "mole/.*/bin/clean.sh"]
+        p.arguments = ["-f", "mole/.*/bin/(clean|purge).sh"]
         p.standardOutput = FileHandle.nullDevice
         p.standardError = FileHandle.nullDevice
         guard (try? p.run()) != nil else { return false }

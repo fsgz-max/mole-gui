@@ -11,7 +11,7 @@ struct UninstallView: View {
             HStack(alignment: .center) {
                 ScreenHeader(screen: .uninstall, subtitle: "Программа и все её файлы уходят в Корзину. Можно только сбросить данные, оставив программу.")
                 Picker("", selection: $model.tab) {
-                    ForEach(UninstallModel.Tab.allCases) { Text($0.rawValue).tag($0) }
+                    ForEach(UninstallModel.Tab.allCases) { Text(loc: $0.rawValue).tag($0) }
                 }
                 .labelsHidden().pickerStyle(.segmented).frame(width: 330)
             }

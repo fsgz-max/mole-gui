@@ -4,6 +4,7 @@ struct OverviewView: View {
     @EnvironmentObject var app: AppState
     @EnvironmentObject var clean: CleanModel
     @EnvironmentObject var status: StatusModel
+    @EnvironmentObject var monitor: SystemMonitor
     @UIState private var free = Disk.free()
     @UIState private var total = Disk.total()
 
@@ -27,6 +28,7 @@ struct OverviewView: View {
                 }
                 .frame(height: 300)
                 healthStrip
+                DiskTrendCard(history: monitor.longHistory)
                 quickLinks
                 ProtectedNote()
             }
@@ -65,7 +67,7 @@ struct OverviewView: View {
     func legend(color: Color, title: String, value: String) -> some View {
         HStack(spacing: 8) {
             Circle().fill(color).frame(width: 9, height: 9)
-            Text(title).foregroundStyle(.white.opacity(0.7)).frame(width: 74, alignment: .leading)
+            Text(loc: title).foregroundStyle(.white.opacity(0.7)).frame(width: 74, alignment: .leading)
             Text(value).fontWeight(.semibold).monospacedDigit()
         }
     }
@@ -138,8 +140,8 @@ struct OverviewView: View {
                 HStack(spacing: 12) {
                     AppIconTile(symbol: screen.symbol, tint: screen.tint, size: 36)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(title).font(.system(size: 14, weight: .semibold))
-                        Text(caption).font(.caption).foregroundStyle(.white.opacity(0.6))
+                        Text(loc: title).font(.system(size: 14, weight: .semibold))
+                        Text(loc: caption).font(.caption).foregroundStyle(.white.opacity(0.6))
                     }
                     Spacer()
                     Image(systemName: "chevron.right").foregroundStyle(.white.opacity(0.4))
@@ -147,5 +149,65 @@ struct OverviewView: View {
             }
         }
         .buttonStyle(.plain)
+    }
+}
+
+/// Free space over the last 30 days and when it runs out at this pace.
+struct DiskTrendCard: View {
+    @ObservedObject var history: LongHistory
+
+    var body: some View {
+        let days: [(String, Int64)] = (0..<30).reversed().map { i in
+            let d = Calendar.current.date(byAdding: .day, value: -i, to: Date()) ?? Date()
+            let key = LongHistory.day(d)
+            return (key, history.diskFree[key] ?? -1)
+        }
+        let known = days.filter { $0.1 >= 0 }
+        let top = Double(known.map(\.1).max() ?? 1)
+        let low = Double(known.map(\.1).min() ?? 0)
+        let floor = max(0, low - (top - low) * 0.5 - 1)
+        Card(padding: 14) {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack {
+                    Label("Свободное место за 30 дней", systemImage: "chart.bar.xaxis").font(.headline)
+                    Spacer()
+                    Text(forecast).font(.callout).foregroundStyle(forecastColor)
+                }
+                if known.count < 2 {
+                    Text("История копится: Mole GUI записывает свободное место раз в день, пока работает в строке меню. Прогноз появится через 5 дней.")
+                        .font(.callout).foregroundStyle(.white.opacity(0.6))
+                }
+                HStack(alignment: .bottom, spacing: 4) {
+                    ForEach(days, id: \.0) { key, v in
+                        RoundedRectangle(cornerRadius: 3)
+                            .fill(v < 0 ? Color.white.opacity(0.06) : Screen.overview.tint.opacity(0.85))
+                            .frame(maxWidth: .infinity)
+                            .frame(height: v < 0 ? 4 : max(6, CGFloat((Double(v) - floor) / max(top - floor, 1)) * 80))
+                            .help(v < 0 ? "\(key): нет данных" : "\(key): свободно \(Fmt.bytes(v))")
+                    }
+                }
+                .frame(height: 82, alignment: .bottom)
+                HStack {
+                    Text("30 дней назад")
+                    Spacer()
+                    if let last = known.last { Text("сегодня: \(Fmt.bytes(last.1))") }
+                }
+                .font(.caption).foregroundStyle(.white.opacity(0.55))
+            }
+        }
+    }
+
+    var forecast: String {
+        guard let t = history.diskTrend() else { return "прогноз — когда накопится 5 дней" }
+        let perDay = Fmt.bytes(Int64(abs(t.perDay)))
+        if let left = t.daysLeft {
+            return "−\(perDay) в день: места хватит примерно на \(Fmt.plural(left, "день", "дня", "дней"))"
+        }
+        return t.perDay >= 0 ? "место не убывает (+\(perDay) в день)" : "убывает медленно (−\(perDay) в день)"
+    }
+
+    var forecastColor: Color {
+        guard let left = history.diskTrend()?.daysLeft else { return .white.opacity(0.6) }
+        return left < 30 ? Color(hex: 0xFF6B6B) : (left < 90 ? .yellow : .white.opacity(0.7))
     }
 }

@@ -43,18 +43,27 @@ extension AnalyzeModel {
 
     func scanDupes() {
         dupesLoading = true
+        dupesProgress = DupeProgress()
+        let stop = StopFlag()
+        dupeStop = stop
         let h = NSHomeDirectory()
         let roots = ["Downloads", "Documents", "Desktop", "Pictures", "Movies", "Music"].map { h + "/" + $0 }
         Task.detached(priority: .userInitiated) {
-            let groups = FileTools.duplicates(in: roots, minSize: 1_000_000) { name in Task { @MainActor in self.dupesProgress = name } }
+            let groups = FileTools.duplicates(in: roots, minSize: 1_000_000, stop: stop) { p in
+                Task { @MainActor in self.dupesProgress = p }
+            }
             await MainActor.run {
+                self.dupesLoading = false
+                self.dupeStop = nil
+                guard let groups else { return }      // stopped: keep the previous result
                 self.dupes = groups
                 // Keep the most recently used copy, select the rest.
                 self.dupeSelected = Set(groups.flatMap { $0.files.dropFirst().map(\.path) })
-                self.dupesLoading = false
             }
         }
     }
+
+    func stopDupes() { dupeStop?.set() }
 }
 
 struct BigFilesTab: View {
@@ -135,7 +144,22 @@ struct DuplicatesTab: View {
                 }
                 .padding(14)
                 Divider().overlay(Color.white.opacity(0.1))
-                if model.dupesLoading { Spinner(label: "Сравниваю: \(model.dupesProgress)").padding(14) }
+                if model.dupesLoading {
+                    let p = model.dupesProgress
+                    HStack(spacing: 12) {
+                        if p.total > 0 {
+                            ProgressView(value: Double(p.checked), total: Double(max(p.total, 1)))
+                                .frame(width: 160).tint(Screen.analyze.tint)
+                            Text("Проверено \(p.checked) из \(p.total)" + (p.fromCache > 0 ? " · из кэша \(p.fromCache)" : "") + (p.name.isEmpty ? "" : " · \(p.name)"))
+                                .font(.caption).foregroundStyle(.white.opacity(0.7)).lineLimit(1).truncationMode(.middle)
+                        } else {
+                            Spinner(label: "Ищу файлы: \(p.listed)")
+                        }
+                        Spacer()
+                        Button("Остановить") { model.stopDupes() }.buttonStyle(PillButtonStyle(tint: .white.opacity(0.6)))
+                    }
+                    .padding(14)
+                }
                 if !model.dupesLoading && model.dupes.isEmpty { Text("Дубликатов пока не найдено.").foregroundStyle(.white.opacity(0.6)).padding(14) }
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 10) {

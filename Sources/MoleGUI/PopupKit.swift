@@ -24,7 +24,7 @@ struct PopupHeader: View {
             }
             .help("Открыть Мониторинг системы")
             Spacer()
-            Text(title).font(.system(size: 17, weight: .semibold)).foregroundStyle(.white).lineLimit(1)
+            Text(loc: title).font(.system(size: 17, weight: .semibold)).foregroundStyle(.white).lineLimit(1)
             Spacer()
             Button { AppBridge.showMain(.menubar) } label: {
                 Image(systemName: "command").font(.system(size: 15, weight: .medium))
@@ -100,7 +100,7 @@ struct SectionTitle: View {
     var body: some View {
         HStack(spacing: 10) {
             Rectangle().fill(Color.white.opacity(0.18)).frame(height: 1)
-            Text(title).font(.system(size: 12.5)).foregroundStyle(PopupColor.secondary).fixedSize()
+            Text(loc: title).font(.system(size: 12.5)).foregroundStyle(PopupColor.secondary).fixedSize()
             Rectangle().fill(Color.white.opacity(0.18)).frame(height: 1)
         }
         .padding(.vertical, 4)
@@ -210,7 +210,7 @@ struct DetailRow: View {
     var body: some View {
         HStack(spacing: 8) {
             if let color { RoundedRectangle(cornerRadius: 2.5).fill(color).frame(width: 11, height: 11) }
-            Text(title).font(.system(size: 13.5)).lineLimit(1).layoutPriority(1)
+            Text(loc: title).font(.system(size: 13.5)).lineLimit(1).layoutPriority(1)
             Spacer(minLength: 6)
             Text(value).font(.system(size: 13.5, weight: .semibold)).monospacedDigit().lineLimit(1).fixedSize()
         }
@@ -238,16 +238,26 @@ struct CoreBars: View {
 }
 
 struct ProcessTable: View {
-    struct Row: Identifiable { let id: Int; let name: String; let value: String }
+    struct Row: Identifiable {
+        let id: Int; let name: String; let value: String
+        var value2: String? = nil
+    }
     let rows: [Row]
     var count = 8
+    /// Two value columns (e.g. download and upload) instead of one.
+    var columns: (String, String)? = nil
 
     var body: some View {
         VStack(spacing: 6) {
             HStack {
                 Text("Процесс").padding(.leading, 26)
                 Spacer()
-                Text("Использование")
+                if let columns {
+                    Text(columns.0).frame(width: 78, alignment: .trailing)
+                    Text(columns.1).frame(width: 78, alignment: .trailing)
+                } else {
+                    Text("Использование")
+                }
             }
             .font(.system(size: 12.5)).foregroundStyle(PopupColor.secondary)
             ForEach(0..<count, id: \.self) { i in
@@ -257,7 +267,15 @@ struct ProcessTable: View {
                         Image(nsImage: AppIcons.icon(pid: r.id)).resizable().frame(width: 16, height: 16)
                         Text(r.name).font(.system(size: 13.5)).lineLimit(1)
                         Spacer()
-                        Text(r.value).font(.system(size: 13.5, weight: .semibold)).monospacedDigit()
+                        Group {
+                            if let v2 = r.value2 {
+                                Text(r.value).frame(width: 78, alignment: .trailing)
+                                Text(v2).frame(width: 78, alignment: .trailing)
+                            } else {
+                                Text(r.value)
+                            }
+                        }
+                        .font(.system(size: 13.5, weight: .semibold)).monospacedDigit()
                     }
                 } else {
                     HStack { Text("-").padding(.leading, 26); Spacer(); Text("-") }.font(.system(size: 13.5))

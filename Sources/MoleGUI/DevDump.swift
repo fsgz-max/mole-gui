@@ -9,8 +9,8 @@ enum DevDump {
         Task {
             monitor.wantsProcesses = true
             monitor.fullSampling = true
-            for i in 0..<16 {
-                monitor.detailModule = i < 8 ? .gpu : .disk
+            for i in 0..<18 {
+                monitor.detailModule = i < 6 ? .gpu : (i < 12 ? .disk : .network)
                 monitor.sample()
                 try? await Task.sleep(nanoseconds: 700_000_000)
             }
@@ -51,7 +51,7 @@ enum DevDump {
                 try? await Task.sleep(nanoseconds: 450_000_000)
             }
             fflush(stdout)
-            NSApp.terminate(nil)
+            AppDelegate.shared?.quitForReal()
         }
     }
 

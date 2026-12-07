@@ -114,8 +114,8 @@ struct ScreenHeader: View {
         HStack(spacing: 14) {
             AppIconTile(symbol: screen.symbol, tint: screen.tint, size: 46)
             VStack(alignment: .leading, spacing: 3) {
-                Text(screen.title).font(.system(size: 26, weight: .bold, design: .rounded))
-                Text(subtitle).font(.callout).foregroundStyle(.white.opacity(0.7))
+                Text(loc: screen.title).font(.system(size: 26, weight: .bold, design: .rounded))
+                Text(loc: subtitle).font(.callout).foregroundStyle(.white.opacity(0.7))
             }
             Spacer()
         }
@@ -150,7 +150,7 @@ struct BigRoundButton: View {
                     .fill(LinearGradient(colors: [tint, tint.opacity(0.7)], startPoint: .top, endPoint: .bottom))
                     .frame(width: 110, height: 110)
                     .shadow(color: tint.opacity(hover ? 0.7 : 0.4), radius: hover ? 22 : 14)
-                Text(title).font(.system(size: 17, weight: .semibold, design: .rounded)).foregroundStyle(.white)
+                Text(loc: title).font(.system(size: 17, weight: .semibold, design: .rounded)).foregroundStyle(.white)
                     .multilineTextAlignment(.center).frame(width: 96)
             }
             .scaleEffect(hover && !disabled ? 1.04 : 1)
@@ -263,9 +263,9 @@ struct StatTile: View {
     var body: some View {
         Card(padding: 14) {
             VStack(alignment: .leading, spacing: 6) {
-                Label(title, systemImage: symbol).font(.caption.weight(.semibold)).foregroundStyle(tint)
+                Label(LocalizedStringKey(title), systemImage: symbol).font(.caption.weight(.semibold)).foregroundStyle(tint)
                 Text(value).font(.system(size: 22, weight: .bold, design: .rounded)).lineLimit(1).minimumScaleFactor(0.6)
-                Text(caption.isEmpty ? " " : caption).font(.caption).foregroundStyle(.white.opacity(0.6))
+                Text(loc: caption.isEmpty ? " " : caption).font(.caption).foregroundStyle(.white.opacity(0.6))
                     .lineLimit(2, reservesSpace: true)
             }
         }

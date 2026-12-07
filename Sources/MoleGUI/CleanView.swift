@@ -2,18 +2,30 @@ import SwiftUI
 
 struct CleanView: View {
     @EnvironmentObject var model: CleanModel
+    @EnvironmentObject var tools: MoleToolsModel
     @UIState private var systemConfirm = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            ScreenHeader(screen: .clean, subtitle: subtitle)
-            switch model.phase {
-            case .idle: idle
-            case .scanning: running(title: "Mole ищет, что можно удалить…", note: "Только просмотр: ничего не удаляется.")
-            case .preview: preview
-            case .cleaning: running(title: "Mole чистит выбранное…", note: "Не выключайте Mac. Остановить можно в любой момент.")
-            case .done: done
-            case .failed(let message): failed(message)
+            HStack(alignment: .top) {
+                ScreenHeader(screen: .clean, subtitle: tools.tab == .caches ? subtitle : "Сначала список, удаление только после вашего подтверждения")
+                Picker("", selection: $tools.tab) {
+                    ForEach(MoleTab.allCases) { Label(LocalizedStringKey($0.rawValue), systemImage: $0.symbol).tag($0) }
+                }
+                .labelsHidden().pickerStyle(.segmented).frame(width: 520)
+                .disabled(model.phase == .cleaning)
+            }
+            if tools.tab != .caches {
+                MoleToolsView()
+            } else {
+                switch model.phase {
+                case .idle: idle
+                case .scanning: running(title: "Mole ищет, что можно удалить…", note: "Только просмотр: ничего не удаляется.")
+                case .preview: preview
+                case .cleaning: running(title: "Mole чистит выбранное…", note: "Не выключайте Mac. Остановить можно в любой момент.")
+                case .done: done
+                case .failed(let message): failed(message)
+                }
             }
         }
         .padding(24)
@@ -71,8 +83,8 @@ struct CleanView: View {
                     }
                 }
             }
-            Text(title).font(.title3.weight(.semibold))
-            Text(note).foregroundStyle(.white.opacity(0.65))
+            Text(loc: title).font(.title3.weight(.semibold))
+            Text(loc: note).foregroundStyle(.white.opacity(0.65))
             Card(padding: 12) {
                 ScrollViewReader { proxy in
                     ScrollView {
@@ -238,7 +250,7 @@ struct CategoryRow: View {
             CheckBox(state: model.state(category)) { model.toggle(category) }
             AppIconTile(symbol: category.info.symbol, tint: Screen.clean.tint, size: 30)
             VStack(alignment: .leading, spacing: 1) {
-                Text(category.info.title).font(.system(size: 13, weight: .semibold)).lineLimit(2)
+                Text(loc: category.info.title).font(.system(size: 13, weight: .semibold)).lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)
                 Text("\(category.groups.count) \(Fmt.plural(category.groups.count, "источник", "источника", "источников").split(separator: " ").last ?? "")")
                     .font(.caption).foregroundStyle(.white.opacity(0.55))
@@ -316,6 +328,7 @@ struct SystemCacheCard: View {
 /// Automatic cleanup preview: Mole looks for junk on schedule and only notifies.
 struct ScheduleRow: View {
     @EnvironmentObject var watchers: Watchers
+    @EnvironmentObject var clean: CleanModel
     var body: some View {
         HStack(spacing: 10) {
             Image(systemName: "calendar.badge.clock").foregroundStyle(Screen.clean.tint)
@@ -328,6 +341,12 @@ struct ScheduleRow: View {
             if let last = watchers.lastScan {
                 Text("последняя: \(last.formatted(date: .abbreviated, time: .shortened)) — \(watchers.lastScanResult ?? "")")
                     .font(.caption).foregroundStyle(.white.opacity(0.55))
+            }
+            Toggle("Обновлять предпросмотр в фоне", isOn: $watchers.quietPreview)
+                .toggleStyle(.checkbox).font(.caption).foregroundStyle(.white.opacity(0.7))
+                .help("Раз в 3 часа, только от сети и без уведомлений: «Обзор» и «Очистка» открываются со свежими цифрами. Ничего не удаляет.")
+            if clean.quietScanning {
+                ProgressView().controlSize(.mini)
             }
         }
         .padding(.horizontal, 12).padding(.vertical, 7)

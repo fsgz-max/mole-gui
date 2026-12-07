@@ -71,3 +71,39 @@ struct DiskSpace {
                          free: v?.volumeAvailableCapacityForImportantUsage ?? 0)
     }
 }
+
+/// Traffic per process from `nettop` (bytes since each process started); speeds are the change between two reads.
+final class NetProcessReader {
+    private var last: [Int: (rx: UInt64, tx: UInt64)] = [:]
+    private var lastAt = Date()
+
+    func read() -> [ProcessUsage] {
+        let text = Shell.run("/usr/bin/nettop", ["-P", "-L", "1", "-J", "bytes_in,bytes_out", "-x"])
+        let (now, names) = Self.parse(text)
+        let at = Date()
+        let dt = max(at.timeIntervalSince(lastAt), 0.1)
+        var out: [ProcessUsage] = []
+        for (pid, v) in now {
+            guard let l = last[pid], v.rx >= l.rx, v.tx >= l.tx, v.rx > l.rx || v.tx > l.tx else { continue }
+            out.append(ProcessUsage(pid: pid, name: names[pid] ?? "pid \(pid)",
+                                    value: Double(v.rx - l.rx) / dt, value2: Double(v.tx - l.tx) / dt))
+        }
+        last = now
+        lastAt = at
+        return out.sorted { $0.value + $0.value2 > $1.value + $1.value2 }
+    }
+
+    /// "Safari.3387,613238,257386," → pid 3387: in 613238, out 257386.
+    static func parse(_ text: String) -> ([Int: (rx: UInt64, tx: UInt64)], [Int: String]) {
+        var now: [Int: (rx: UInt64, tx: UInt64)] = [:]
+        var names: [Int: String] = [:]
+        for line in text.split(separator: "\n") {
+            let f = line.split(separator: ",", omittingEmptySubsequences: false)
+            guard f.count >= 3, let dot = f[0].lastIndex(of: "."),
+                  let pid = Int(f[0][f[0].index(after: dot)...]), let rx = UInt64(f[1]), let tx = UInt64(f[2]) else { continue }
+            now[pid] = (rx, tx)
+            names[pid] = String(f[0][..<dot])
+        }
+        return (now, names)
+    }
+}

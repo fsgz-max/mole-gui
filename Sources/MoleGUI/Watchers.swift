@@ -12,13 +12,16 @@ final class Watchers: NSObject, ObservableObject, UNUserNotificationCenterDelega
     @Published var scheduleDays: Int { didSet { d.set(scheduleDays, forKey: "schedule.days") } }
     @Published var lastScan: Date? { didSet { d.set(lastScan, forKey: "schedule.last") } }
     @Published var lastScanResult: String? { didSet { d.set(lastScanResult, forKey: "schedule.result") } }
+    /// Re-runs the cleanup preview every few hours on mains power, so «Обзор» and «Очистка» open with fresh numbers.
+    @Published var quietPreview: Bool { didSet { d.set(quietPreview, forKey: "schedule.quietPreview") } }
+    static let quietEvery: TimeInterval = 3 * 3600
 
     private var sources: [DispatchSourceFileSystemObject] = []
     private var trashKnown = Set<String>()
     private var suppressTrashUntil = Date.distantPast
     private var scheduleTimer: Timer?
 
-    static let autostartDirs = [NSHomeDirectory() + "/Library/LaunchAgents", "/Library/LaunchAgents", "/Library/LaunchDaemons"]
+    nonisolated static let autostartDirs = [NSHomeDirectory() + "/Library/LaunchAgents", "/Library/LaunchAgents", "/Library/LaunchDaemons"]
     static let trashDir = NSHomeDirectory() + "/.Trash"
 
     override init() {
@@ -27,6 +30,7 @@ final class Watchers: NSObject, ObservableObject, UNUserNotificationCenterDelega
         scheduleDays = d.object(forKey: "schedule.days") as? Int ?? 7
         lastScan = d.object(forKey: "schedule.last") as? Date
         lastScanResult = d.string(forKey: "schedule.result")
+        quietPreview = d.object(forKey: "schedule.quietPreview") as? Bool ?? true
         super.init()
     }
 
@@ -37,10 +41,13 @@ final class Watchers: NSObject, ObservableObject, UNUserNotificationCenterDelega
         }
         restart()
         scheduleTimer?.invalidate()
-        scheduleTimer = Timer.scheduledTimer(withTimeInterval: 3600, repeats: true) { [weak self] _ in
-            Task { @MainActor in self?.runScheduledScanIfDue() }
+        scheduleTimer = Timer.scheduledTimer(withTimeInterval: 1800, repeats: true) { [weak self] _ in
+            Task { @MainActor in self?.runScheduledScanIfDue(); self?.refreshPreviewIfDue() }
         }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 120) { [weak self] in self?.runScheduledScanIfDue() }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 120) { [weak self] in
+            self?.runScheduledScanIfDue()
+            self?.refreshPreviewIfDue()
+        }
     }
 
     private func restart() {
@@ -121,8 +128,7 @@ final class Watchers: NSObject, ObservableObject, UNUserNotificationCenterDelega
     /// Runs `mo clean --dry-run` when due and on mains power; only notifies, never deletes.
     func runScheduledScanIfDue(force: Bool = false) {
         guard force || (scheduleDays > 0 && (nextScan ?? .distantFuture) <= Date()) else { return }
-        let source = IOPSGetProvidingPowerSourceType(IOPSCopyPowerSourcesInfo().takeRetainedValue())?.takeUnretainedValue() as String?
-        guard force || source == kIOPSACPowerValue else { return }
+        guard force || Self.onACPower else { return }
         try? Whitelist.ensureProtected()
         Task {
             let out = await MoleJob(args: ["clean", "--dry-run"]).run()
@@ -139,6 +145,21 @@ final class Watchers: NSObject, ObservableObject, UNUserNotificationCenterDelega
                             info: ["action": "clean"])
             }
         }
+    }
+
+    static var onACPower: Bool {
+        let source = IOPSGetProvidingPowerSourceType(IOPSCopyPowerSourcesInfo().takeRetainedValue())?.takeUnretainedValue() as String?
+        return source == kIOPSACPowerValue
+    }
+
+    /// Quiet preview: the same `mo clean --dry-run` as the button, without a notification.
+    /// Skipped while the user is choosing what to clean (unchecked boxes would be lost) or Mole is busy.
+    func refreshPreviewIfDue() {
+        guard quietPreview, Self.onACPower, let clean = AppDelegate.shared?.clean else { return }
+        guard !clean.busy, clean.excluded.isEmpty, !clean.showConfirm, !Whitelist.busy else { return }
+        if let date = clean.scan?.date ?? clean.lastSummary?.date, Date().timeIntervalSince(date) < Self.quietEvery { return }
+        guard !Whitelist.cleanRunning() else { return }
+        clean.startScan(quiet: true)
     }
 
     // MARK: Notifications
@@ -168,6 +189,10 @@ final class Watchers: NSObject, ObservableObject, UNUserNotificationCenterDelega
                 AppDelegate.shared?.uninstall.scanOrphans()
             case "autostart": AppBridge.showMain(.optimize)
             case "clean": AppBridge.showMain(.clean)
+            case "update":
+                if let s = response.notification.request.content.userInfo["url"] as? String, let u = URL(string: s) {
+                    NSWorkspace.shared.open(u)
+                }
             default: AppBridge.showMain(.overview)
             }
         }

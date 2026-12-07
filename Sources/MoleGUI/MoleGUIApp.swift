@@ -1,4 +1,5 @@
 import SwiftUI
+import ServiceManagement
 import Combine
 import AppKit
 
@@ -21,6 +22,8 @@ struct MoleGUIApp: App {
                 .environmentObject(delegate.whitelist)
                 .environmentObject(delegate.watchers)
                 .environmentObject(delegate.brew)
+                .environmentObject(delegate.tools)
+                .environmentObject(delegate.updates)
                 .preferredColorScheme(.dark)
                 .frame(minWidth: 1060, minHeight: 700)
                 .onAppear {
@@ -46,6 +49,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let whitelist = WhitelistModel()
     let watchers = Watchers()
     let brew = BrewModel()
+    let tools = MoleToolsModel()
+    let updates = UpdateChecker()
     let monitorSettings = MonitorSettings()
     lazy var monitor = SystemMonitor(settings: monitorSettings)
     private(set) var menuBar: MenuBarController?
@@ -62,6 +67,64 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let event = NSAppleEventManager.shared().currentAppleEvent
         launchedAtLogin = event?.eventID == kAEOpenApplication
             && event?.paramDescriptor(forKeyword: keyAEPropData)?.enumCodeValue == keyAELaunchedAsLogInItem
+        // Fallback: started right after login by the login item (some launches carry no login flag).
+        if !launchedAtLogin, SMAppService.mainApp.status == .enabled, let boot = SystemClock.bootTime,
+           Date().timeIntervalSince(boot) < 180 {
+            launchedAtLogin = true
+        }
+    }
+
+    /// Menu-bar-only (no Dock icon) unless the user wants the icon or no widget is shown.
+    var dockPolicy: NSApplication.ActivationPolicy {
+        monitorSettings.anyOn && !monitorSettings.dockIcon ? .accessory : .regular
+    }
+
+    // MARK: Quit keeps the menu bar
+
+    private var allowQuit = false
+    private var powerOff = false
+
+    /// Full quit (menu-bar widgets too): from our menus, developer flags, logout or shutdown.
+    func quitForReal() {
+        allowQuit = true
+        NSApp.terminate(nil)
+    }
+
+    /// «Завершить» in the Dock or ⌘Q only closes the window while menu-bar widgets are on.
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        if allowQuit || powerOff || !monitorSettings.anyOn || systemIsQuitting() { return .terminateNow }
+        for w in NSApp.windows where w.identifier?.rawValue == "main" { w.close() }
+        NSApp.setActivationPolicy(.accessory)
+        if !UserDefaults.standard.bool(forKey: "hint.quitKeepsMenuBar") {
+            UserDefaults.standard.set(true, forKey: "hint.quitKeepsMenuBar")
+            watchers.notify(id: "hint.quit", title: "Показатели остаются в строке меню",
+                            body: "Окно Mole GUI закрыто. Выключить и показатели: правый клик по ним → «Выйти из Mole GUI».",
+                            info: ["action": "menubar"])
+        }
+        return .terminateCancel
+    }
+
+    /// Logout, restart and shutdown send a quit event with a reason: never block those.
+    private func systemIsQuitting() -> Bool {
+        guard let e = NSAppleEventManager.shared().currentAppleEvent,
+              e.eventClass == kCoreEventClass, e.eventID == kAEQuitApplication else { return false }
+        return e.attributeDescriptor(forKeyword: AEKeyword(kAEQuitReason)) != nil
+    }
+
+    /// Right-click on the Dock icon: a way to switch everything off.
+    func applicationDockMenu(_ sender: NSApplication) -> NSMenu? {
+        let menu = NSMenu()
+        let item = NSMenuItem(title: "Выключить показатели и выйти", action: #selector(dockQuit), keyEquivalent: "")
+        item.target = self
+        menu.addItem(item)
+        return menu
+    }
+
+    @objc private func dockQuit() { quitForReal() }
+
+    func applyDockPolicy() {
+        let windowOpen = NSApp.windows.contains { $0.identifier?.rawValue == "main" && $0.isVisible }
+        NSApp.setActivationPolicy(windowOpen ? dockPolicy : (monitorSettings.anyOn ? .accessory : .regular))
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -74,6 +137,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         monitor.start()
         menuBar = MenuBarController(monitor: monitor, settings: monitorSettings)
         watchers.start()
+        updates.start()
+        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.willPowerOffNotification, object: nil, queue: .main) { [weak self] _ in
+            Task { @MainActor in self?.powerOff = true }
+        }
         HotKey.action = { [weak self] in AppBridge.showMain(self?.app.screen ?? .overview) }
         hotKey.enable(monitorSettings.hotkey)
         hotKeyWatch = monitorSettings.$hotkey.dropFirst().sink { [weak self] on in self?.hotKey.enable(on) }
@@ -81,11 +148,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             // Developer check: open a popup without clicking, e.g. to measure CPU while charts glide.
             DispatchQueue.main.asyncAfter(deadline: .now() + 2) { self.menuBar?.show(m) }
         }
+        if LaunchOptions.has("--list-windows") {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
+                for w in NSApp.windows { print("window id=\(w.identifier?.rawValue ?? "nil") title=\(w.title) class=\(type(of: w)) visible=\(w.isVisible)") }
+                print("policy=\(NSApp.activationPolicy().rawValue)")
+                fflush(stdout)
+                AppDelegate.shared?.quitForReal()
+            }
+        }
         if LaunchOptions.has("--check-statusitems") {
             DispatchQueue.main.asyncAfter(deadline: .now() + 4) {
                 print(self.menuBar?.report() ?? "no menu bar")
                 fflush(stdout)
-                NSApp.terminate(nil)
+                AppDelegate.shared?.quitForReal()
             }
         }
         NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: nil, queue: .main) { [weak self] note in
@@ -98,13 +173,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 NSApp.setActivationPolicy(.accessory)
             }
         } else {
-            NSApp.setActivationPolicy(.regular)
+            NSApp.setActivationPolicy(dockPolicy)
             NSApp.activate(ignoringOtherApps: true)
+        }
+        if LaunchOptions.has("--enable-login") {
+            try? SMAppService.mainApp.register()
+            print("login item: \(SMAppService.mainApp.status.rawValue)")
         }
     }
 
     private func mainWindowClosed() {
-        if monitorSettings.anyOn && monitorSettings.hideDock { NSApp.setActivationPolicy(.accessory) }
+        if monitorSettings.anyOn { NSApp.setActivationPolicy(.accessory) }
     }
 
     /// With menu-bar items on, closing the window keeps the monitor running (as Stats did).
@@ -193,7 +272,7 @@ struct Sidebar: View {
                 ForEach(Screen.allCases) { screen in
                     HStack(spacing: 10) {
                         AppIconTile(symbol: screen.symbol, tint: screen.tint, size: 24)
-                        Text(screen.title).font(.system(size: 13, weight: .medium))
+                        Text(loc: screen.title).font(.system(size: 13, weight: .medium))
                         Spacer()
                         if screen == .clean && clean.busy { ProgressView().controlSize(.mini) }
                     }
@@ -205,12 +284,7 @@ struct Sidebar: View {
             .scrollContentBackground(.hidden)
 
             Spacer()
-            VStack(alignment: .leading, spacing: 3) {
-                Label(app.moleVersion.map { "Mole \($0)" } ?? "Mole", systemImage: "terminal")
-                Text(Mole.path ?? "не установлен").foregroundStyle(.tertiary)
-            }
-            .font(.caption).foregroundStyle(.secondary)
-            .padding(14)
+            VersionFooter()
         }
     }
 }

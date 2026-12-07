@@ -16,3 +16,12 @@ struct UIState<Value>: DynamicProperty {
 
     var projectedValue: Binding<Value> { storage.projectedValue }
 }
+
+extension Text {
+    /// Text whose content comes from a variable but is still looked up in Localizable.strings
+    /// (screen titles, tab names, row captions). Unknown strings show as they are.
+    init(loc s: String) {
+        // A "%" would be read as a format sign: such text (names from outside) is shown as it is.
+        if s.contains("%") { self.init(verbatim: s) } else { self.init(LocalizedStringKey(s)) }
+    }
+}

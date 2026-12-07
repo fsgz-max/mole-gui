@@ -18,7 +18,7 @@ final class BrewModel: ObservableObject {
     @Published var log = ""
     @Published var checkedAt: Date?
 
-    static var brew: String? {
+    nonisolated static var brew: String? {
         ["/opt/homebrew/bin/brew", "/usr/local/bin/brew"].first { FileManager.default.isExecutableFile(atPath: $0) }
     }
 

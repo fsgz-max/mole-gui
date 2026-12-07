@@ -54,6 +54,8 @@ final class SecurityModel: ObservableObject {
     @Published var loading = false
     @Published var appsLoading = false
     @Published var message: String?
+    @Published var threats: [ThreatFinding] = []
+    @Published var threatsCheckedAt: Date?
 
     func refresh() {
         guard !loading else { return }
@@ -61,7 +63,10 @@ final class SecurityModel: ObservableObject {
         Task.detached(priority: .userInitiated) {
             let checks = SecurityModel.runChecks()
             let downloads = SecurityModel.scanDownloads()
+            let threats = ThreatScan.run()
             await MainActor.run {
+                self.threats = threats
+                self.threatsCheckedAt = Date()
                 self.checks = checks
                 self.downloads = downloads
                 self.selectedDownloads = self.selectedDownloads.filter { p in downloads.contains { $0.path == p } }

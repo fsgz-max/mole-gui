@@ -41,7 +41,8 @@ final class AnalyzeModel: ObservableObject {
     // Duplicates
     @Published var dupes: [DuplicateGroup] = []
     @Published var dupesLoading = false
-    @Published var dupesProgress = ""
+    @Published var dupesProgress = DupeProgress()
+    var dupeStop: StopFlag?
     @Published var dupeSelected: Set<String> = []
     private var job: MoleJob?
 
@@ -87,7 +88,7 @@ struct AnalyzeView: View {
             HStack {
                 ScreenHeader(screen: .analyze, subtitle: "Что занимает место. Лишнее можно отправить в Корзину — после подтверждения.")
                 Picker("", selection: $model.tab) {
-                    ForEach(AnalyzeTab.allCases) { Text($0.rawValue).tag($0) }
+                    ForEach(AnalyzeTab.allCases) { Text(loc: $0.rawValue).tag($0) }
                 }
                 .labelsHidden().pickerStyle(.segmented).frame(width: 340)
             }
