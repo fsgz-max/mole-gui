@@ -307,8 +307,14 @@ struct ModulePopover: View {
             VStack(spacing: 7) {
                 ForEach(settings.zones, id: \.self) { id in
                     if let tz = TimeZone(identifier: id) {
-                        DetailRow(title: MonitorSettings.zoneChoices.first { $0.0 == id }?.1 ?? id, value: Self.time(monitor.now, tz))
+                        let diff = WorldZones.difference(tz.secondsFromGMT())
+                        DetailRow(title: WorldZones.title(id, custom: settings.zoneNames),
+                                  value: Self.time(monitor.now, tz) + (diff.isEmpty ? "" : "  " + diff))
                     }
+                }
+                if settings.zones.isEmpty {
+                    Button("Добавить города…") { AppBridge.showSettings(.clock) }.buttonStyle(.plain)
+                        .font(.system(size: 12.5)).foregroundStyle(PopupColor.blue)
                 }
             }
         }
@@ -328,6 +334,11 @@ struct ModulePopover: View {
 enum AppBridge {
     static var openWindow: (() -> Void)?
     static weak var appState: AppState?
+
+    static func showSettings(_ tab: SettingsTab) {
+        appState?.settingsTab = tab
+        showMain(.settings)
+    }
 
     static func showMain(_ screen: Screen) {
         NSApp.setActivationPolicy(AppDelegate.shared?.dockPolicy ?? .regular)

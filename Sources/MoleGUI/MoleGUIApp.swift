@@ -209,6 +209,7 @@ final class AppState: ObservableObject {
     @Published var screen: Screen = .overview
     @Published var moleVersion: String?
     @Published var moleMissing = Mole.path == nil
+    @Published var settingsTab: SettingsTab = .general
 
     init() {
         Task { self.moleVersion = await Mole.version() }
@@ -237,7 +238,7 @@ struct RootView: View {
                         case .analyze: AnalyzeView()
                         case .uninstall: UninstallView()
                         case .status: StatusView()
-                        case .menubar: MenuBarView()
+                        case .settings: SettingsView()
                         case .security: SecurityView()
                         case .whitelist: WhitelistView()
                         }

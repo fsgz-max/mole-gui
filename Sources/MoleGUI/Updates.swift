@@ -111,7 +111,6 @@ struct VersionFooter: View {
                 .buttonStyle(.plain).foregroundStyle(Color(hex: 0x2FD39A))
                 .help("Откроется Терминал с командой brew upgrade mole.")
             }
-            LanguageMenu()
             Label(app.moleVersion.map { "Mole \($0)" } ?? "Mole", systemImage: "terminal")
             Text("Mole GUI \(UpdateChecker.current) · \(Mole.path ?? "Mole не установлен")").foregroundStyle(.tertiary)
         }
@@ -126,13 +125,9 @@ struct UpdateSettingsRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Toggle(isOn: $updates.enabled) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Проверять обновления раз в день")
-                    Text("Mole GUI — на GitHub (только запрос номера версии), Mole — в Homebrew. Ничего не устанавливается само.")
-                        .font(.caption).foregroundStyle(.white.opacity(0.55))
-                }
-            }
+            ExplainedToggle(title: "Проверять обновления раз в день",
+                            note: "Mole GUI — на GitHub (только запрос номера версии), Mole — в Homebrew. Ничего не устанавливается само.",
+                            isOn: $updates.enabled)
             HStack(spacing: 10) {
                 Button(updates.checking ? "Проверяю…" : "Проверить сейчас") { Task { await updates.check() } }
                     .buttonStyle(PillButtonStyle()).disabled(updates.checking)
@@ -196,31 +191,5 @@ struct LanguageRow: View {
         task.arguments = ["-c", "sleep 1; /usr/bin/open -n \"$0\"", url.path]
         try? task.run()
         AppDelegate.shared?.quitForReal()
-    }
-}
-
-/// Globe button at the bottom of the sidebar: pick the language, the app restarts in it.
-struct LanguageMenu: View {
-    var body: some View {
-        Menu {
-            ForEach(["system", "ru", "en"], id: \.self) { v in
-                Button {
-                    guard v != LanguageRow.current else { return }
-                    LanguageRow.save(v)
-                    LanguageRow.relaunch()
-                } label: {
-                    if v == LanguageRow.current { Label(v == "system" ? LocalizedStringKey("Как в системе") : LocalizedStringKey(LanguageRow.name(v)), systemImage: "checkmark") }
-                    else if v == "system" { Text("Как в системе") }
-                    else { Text(verbatim: LanguageRow.name(v)) }
-                }
-            }
-        } label: {
-            Label {
-                Text("Язык") + Text(verbatim: ": ") + (LanguageRow.current == "system" ? Text("Как в системе") : Text(verbatim: LanguageRow.name(LanguageRow.current)))
-            } icon: { Image(systemName: "globe") }
-        }
-        .menuStyle(.borderlessButton)
-        .fixedSize()
-        .help("Язык интерфейса. Приложение перезапустится, показатели в строке меню вернутся через пару секунд.")
     }
 }

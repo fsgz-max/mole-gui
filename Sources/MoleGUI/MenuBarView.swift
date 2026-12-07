@@ -1,141 +1,68 @@
 import SwiftUI
 import ServiceManagement
 
-/// Settings for the menu-bar monitor (what Stats used to do), with a live preview of every widget.
+/// «Настройки» → «Строка меню»: which indicators, how they look, how often they update.
 struct MenuBarView: View {
     @EnvironmentObject var settings: MonitorSettings
     @EnvironmentObject var monitor: SystemMonitor
-    @UIState private var loginStatus = SMAppService.mainApp.status
 
     let columns = [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)]
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                ScreenHeader(screen: .menubar, subtitle: "Показатели в строке меню вместо Stats. Нажмите на показатель в строке меню — откроются подробности.")
-                LazyVGrid(columns: columns, spacing: 12) {
-                    ForEach(settings.order) { m in ModuleCard(module: m) }
-                }
-                HStack(alignment: .top, spacing: 12) {
-                    general
-                    alerts
-                }
-                lookCard
-                clockZones
+        VStack(alignment: .leading, spacing: 16) {
+            LazyVGrid(columns: columns, spacing: 12) {
+                ForEach(settings.order) { m in ModuleCard(module: m) }
             }
-            .padding(24)
+            indicators
+            lookCard
         }
         .onAppear {
-            loginStatus = SMAppService.mainApp.status
             monitor.fullSampling = true      // every card shows live values here
             monitor.sample()
         }
         .onDisappear { monitor.fullSampling = false }
     }
 
-    var general: some View {
+    var indicators: some View {
         Card {
             VStack(alignment: .leading, spacing: 12) {
-                Text("Общие").font(.headline)
-                HStack {
-                    Text("Обновлять каждые").foregroundStyle(.white.opacity(0.75))
-                    Spacer()
-                    Picker("", selection: $settings.interval) {
-                        ForEach([1.0, 2.0, 3.0, 5.0], id: \.self) { Text("\(Int($0)) с").tag($0) }
+                Text("Показатели").font(.headline)
+                HStack(alignment: .top, spacing: 28) {
+                    VStack(alignment: .leading, spacing: 12) {
+                        HStack {
+                            Text("Обновлять каждые").foregroundStyle(.white.opacity(0.75))
+                            Spacer()
+                            Picker("", selection: $settings.interval) {
+                                ForEach([1.0, 2.0, 3.0, 5.0], id: \.self) { Text("\(Int($0)) с").tag($0) }
+                            }
+                            .labelsHidden().pickerStyle(.segmented).frame(width: 190)
+                        }
+                        HStack {
+                            Text("На батарее обновлять").foregroundStyle(.white.opacity(0.75))
+                            Spacer()
+                            Picker("", selection: $settings.batteryInterval) {
+                                Text("как от сети").tag(0.0); Text("раз в 2 с").tag(2.0); Text("раз в 3 с").tag(3.0); Text("раз в 5 с").tag(5.0)
+                            }
+                            .labelsHidden().frame(width: 150)
+                        }
                     }
-                    .labelsHidden().pickerStyle(.segmented).frame(width: 190)
-                }
-                Toggle(isOn: Binding(get: { loginStatus == .enabled || loginStatus == .requiresApproval },
-                                     set: { setLogin($0) })) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Запускать при входе в систему")
-                        Text(loginText).font(.caption).foregroundStyle(.white.opacity(0.55))
-                    }
-                }
-                Toggle(isOn: $settings.combined) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Все показатели одним значком")
-                        Text("Компактно, как «Combined» в Stats: помещается слева от выреза камеры.").font(.caption).foregroundStyle(.white.opacity(0.55))
-                    }
-                }
-                HStack {
-                    Text("На батарее обновлять").foregroundStyle(.white.opacity(0.75))
-                    Spacer()
-                    Picker("", selection: $settings.batteryInterval) {
-                        Text("как от сети").tag(0.0); Text("раз в 2 с").tag(2.0); Text("раз в 3 с").tag(3.0); Text("раз в 5 с").tag(5.0)
-                    }
-                    .labelsHidden().frame(width: 150)
-                }
-                Toggle(isOn: $settings.hotkey) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Горячая клавиша ⌥⌘M")
-                        Text("Открывает Mole GUI из любой программы.").font(.caption).foregroundStyle(.white.opacity(0.55))
-                    }
-                }
-                Toggle(isOn: $settings.smoothCharts) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Плавные графики")
-                        Text("Графики в окнах показателей плавно текут, как в Stats. Выключите, чтобы экономить процессор.").font(.caption).foregroundStyle(.white.opacity(0.55))
+                    VStack(alignment: .leading, spacing: 12) {
+                        Toggle(isOn: $settings.combined) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Все показатели одним значком")
+                                Text("Компактно, как «Combined» в Stats: помещается слева от выреза камеры.").font(.caption).foregroundStyle(.white.opacity(0.55))
+                            }
+                        }
+                        Toggle(isOn: $settings.smoothCharts) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Плавные графики")
+                                Text("Графики в окнах показателей плавно текут, как в Stats. Выключите, чтобы экономить процессор.").font(.caption).foregroundStyle(.white.opacity(0.55))
+                            }
+                        }
                     }
                 }
-                Toggle(isOn: $settings.dockIcon) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Показывать значок в Dock, пока открыто окно")
-                        Text("«Завершить» в Dock и ⌘Q только закрывают окно: показатели в строке меню продолжают работать. Выключить всё — правый клик по показателям → «Выйти из Mole GUI».")
-                            .font(.caption).foregroundStyle(.white.opacity(0.55))
-                    }
-                }
-                UpdateSettingsRow()
-                LanguageRow()
-                Button("Выйти полностью (выключить показатели)") { AppDelegate.shared?.quitForReal() }.buttonStyle(PillButtonStyle())
             }
             .toggleStyle(.switch)
-        }
-    }
-
-    var loginText: String {
-        switch loginStatus {
-        case .enabled: return "Включено"
-        case .requiresApproval: return "Разрешите в Системных настройках → Основные → Объекты входа"
-        default: return "Выключено"
-        }
-    }
-
-    func setLogin(_ on: Bool) {
-        do {
-            if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
-        } catch {
-            NSLog("MoleGUI: login item: \(error)")
-        }
-        loginStatus = SMAppService.mainApp.status
-        if loginStatus == .requiresApproval { SMAppService.openSystemSettingsLoginItems() }
-    }
-
-    var alerts: some View {
-        Card {
-            VStack(alignment: .leading, spacing: 10) {
-                Text("Уведомления").font(.headline)
-                threshold("Процессор загружен больше", $settings.cpuAbove, [0, 70, 80, 90, 95], "%")
-                threshold("Память занята больше", $settings.ramAbove, [0, 80, 90, 95], "%")
-                threshold("Процессор горячее", $settings.tempAbove, [0, 80, 90, 95], "°C")
-                threshold("Батарея меньше", $settings.batteryBelow, [0, 10, 20, 30], "%")
-                threshold("Свободно на диске меньше", $settings.diskFreeBelowGB, [0, 10, 20, 50], "ГБ")
-                Text("Не чаще раза в 15 минут на каждый показатель.").font(.caption).foregroundStyle(.white.opacity(0.5))
-            }
-        }
-    }
-
-    func threshold(_ title: String, _ value: Binding<Int>, _ options: [Int], _ unit: String) -> some View {
-        HStack {
-            Text(loc: title).foregroundStyle(.white.opacity(0.75))
-            Spacer()
-            Picker("", selection: Binding(get: { value.wrappedValue }, set: { v in
-                value.wrappedValue = v
-                if v > 0 { SystemMonitor.requestNotifications() }
-            })) {
-                ForEach(options, id: \.self) { Text($0 == 0 ? "выкл" : "\($0) \(unit)").tag($0) }
-            }
-            .labelsHidden().frame(width: 110)
         }
     }
 
@@ -167,29 +94,6 @@ struct MenuBarView: View {
                         }
                         Text("Ширину и размер цифр отдельного раздела меняйте на его карточке выше.")
                             .font(.caption).foregroundStyle(.white.opacity(0.55)).frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                }
-            }
-        }
-    }
-
-    var clockZones: some View {
-        Card {
-            VStack(alignment: .leading, spacing: 10) {
-                HStack {
-                    Text("Часы").font(.headline)
-                    Spacer()
-                    Toggle("Дата", isOn: $settings.clockDate).toggleStyle(.switch)
-                    Toggle("Секунды", isOn: $settings.clockSeconds).toggleStyle(.switch)
-                }
-                Text("Другие города в окне часов:").font(.caption).foregroundStyle(.white.opacity(0.6))
-                HStack(spacing: 8) {
-                    ForEach(MonitorSettings.zoneChoices, id: \.0) { id, name in
-                        let on = settings.zones.contains(id)
-                        Button(name) {
-                            if on { settings.zones.removeAll { $0 == id } } else { settings.zones.append(id) }
-                        }
-                        .buttonStyle(PillButtonStyle(tint: MonitorModule.clock.color, prominent: on))
                     }
                 }
             }

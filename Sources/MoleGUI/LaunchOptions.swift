@@ -16,6 +16,8 @@ enum LaunchOptions {
 
     static func apply(app: AppState, clean: CleanModel, analyze: AnalyzeModel, uninstall: UninstallModel) {
         if let s = value("--screen"), let screen = Screen(rawValue: s) { app.screen = screen }
+        if value("--screen") == "menubar" { app.screen = .settings; app.settingsTab = .menubar }
+        if let t = value("--settings-tab"), let tab = SettingsTab.allCases.first(where: { "\($0)" == t }) { app.screen = .settings; app.settingsTab = tab }
         if has("--scan") { clean.startScan() }
         if has("--orphans") { uninstall.tab = .orphans }
         if has("--updates") { uninstall.tab = .updates }

@@ -26,7 +26,7 @@ struct PopupHeader: View {
             Spacer()
             Text(loc: title).font(.system(size: 17, weight: .semibold)).foregroundStyle(.white).lineLimit(1)
             Spacer()
-            Button { AppBridge.showMain(.menubar) } label: {
+            Button { AppBridge.showSettings(.menubar) } label: {
                 Image(systemName: "command").font(.system(size: 15, weight: .medium))
             }
             .help("Настройки строки меню")

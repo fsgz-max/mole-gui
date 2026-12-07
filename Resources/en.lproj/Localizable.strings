@@ -2,6 +2,7 @@
 
 "%@, %@. Их можно вернуть из Корзины." = "%@, %@. You can restore them from the Trash.";
 "%@, %@. Папки удаляются насовсем; при следующей сборке проекта они появятся снова. Перед удалением Mole ещё раз проверит список, и если он изменился, ничего не удалит." = "%@, %@. The folders are removed for good; they come back on the project's next build. Before removing, Mole checks the list again and removes nothing if it has changed.";
+"%lld из %lld" = "%lld of %lld";
 "%lld с" = "%lld s";
 "%lld ч %lld мин назад" = "%lld h %lld min ago";
 "%lld/%lld файлов" = "%lld/%lld files";
@@ -38,15 +39,23 @@
 "«Завершить» в Dock и ⌘Q только закрывают окно: показатели в строке меню продолжают работать. Выключить всё — правый клик по показателям → «Выйти из Mole GUI»." = "Quit in the Dock and ⌘Q only close the window: the menu-bar indicators keep running. To switch everything off, right-click the indicators → «Quit Mole GUI».";
 "«Загрузки», «Документы», «Рабочий стол», «Изображения», «Фильмы», «Музыка»; файлы от 1 МБ, сравнение по содержимому (SHA-256). Отмечены копии, самая свежая остаётся." = "Downloads, Documents, Desktop, Pictures, Movies, Music; files from 1 MB, compared by content (SHA-256). Copies are checked, the most recent one stays.";
 "· проверено %@" = "· checked %@";
+"Австралия" = "Australia";
 "Авто (как в системе)" = "Auto (as the system)";
 "Автозапуск без подписи" = "Unsigned autostart";
 "Автозапуск: агенты и службы" = "Autostart: agents and services";
 "Автоустановка обновлений безопасности" = "Automatic security updates";
 "Агент будет остановлен, а его файл перемещён в Корзину. Вернуть можно из Корзины." = "The agent will be stopped and its file moved to the Trash. You can restore it from the Trash.";
 "Адаптер питания" = "Power adapter";
+"Азия" = "Asia";
+"Америка" = "America";
 "Анализ места" = "Disk usage";
 "Анализировать диск" = "Analyze disk";
+"Английский перевод частичный: часть подсказок и данные от Mole остаются по-русски." = "The English translation is partial: some hints and data from Mole stay in Russian.";
+"Антарктида" = "Antarctica";
+"Арктика" = "Arctic";
 "Артефакты проектов" = "Project artifacts";
+"Атлантика" = "Atlantic";
+"Африка" = "Africa";
 "БАТ" = "BAT";
 "Батарея" = "Battery";
 "Безопасность" = "Security";
@@ -76,7 +85,9 @@
 "Время" = "Time";
 "Все датчики (%lld)" = "All sensors (%lld)";
 "Все показатели одним значком" = "All indicators as one item";
+"Все часовые пояса мира" = "All time zones of the world";
 "Все ядра:" = "All cores:";
+"Все" = "All";
 "Всегда защищать: добавить в белый список" = "Always protect: add to the whitelist";
 "Всегда защищено" = "Always protected";
 "Всегда защищены: " = "Always protected: ";
@@ -102,6 +113,7 @@
 "Выполнить обслуживание Mole?" = "Run Mole maintenance?";
 "Высота: подпись ↔ число" = "Height: label ↔ number";
 "Геометрия:" = "Tiler:";
+"Город, страна или смещение (+3, UTC+5:30)" = "City, country or offset (+3, UTC+5:30)";
 "Горячая клавиша ⌥⌘M" = "Hotkey ⌥⌘M";
 "Готово" = "Done";
 "График" = "Chart";
@@ -113,12 +125,14 @@
 "Диск" = "Disk";
 "Диск, мусор и состояние Mac на одном экране" = "Disk, junk and Mac health on one screen";
 "Для сведения: %lld" = "For information: %lld";
+"Добавить города…" = "Add cities…";
 "Добавить папку или файл…" = "Add a folder or file…";
 "Добавить" = "Add";
 "Домашняя папка" = "Home folder";
 "Другие города в окне часов:" = "Other cities in the clock popup:";
 "Дубликатов пока не найдено." = "No duplicates found yet.";
 "Дубликаты" = "Duplicates";
+"Европа" = "Europe";
 "Ещё не проверено" = "Not checked yet";
 "Журнал Homebrew" = "Homebrew log";
 "Журнал Mole" = "Mole history";
@@ -133,6 +147,7 @@
 "Закрыть программы" = "Quit apps";
 "Занято" = "Used";
 "Запись" = "Write";
+"Запуск и окно" = "Launch and window";
 "Запуск из временной папки" = "Runs from a temporary folder";
 "Запускать при входе в систему" = "Open at login";
 "Запущенные программы" = "Running apps";
@@ -140,9 +155,11 @@
 "Защита целостности системы (SIP)" = "System Integrity Protection (SIP)";
 "Защиты macOS" = "macOS protections";
 "Защищено и само содержимое папки, и папки, в которых она лежит: Mole не удалит их целиком." = "The folder's contents and the folders it lies in are protected: Mole will not remove them as a whole.";
+"Защищённые папки" = "Protected folders";
 "Здоровье батареи по дням" = "Battery health by day";
 "Здоровье" = "Health";
 "Значок и число" = "Icon and number";
+"Индийский океан" = "Indian Ocean";
 "Инструменты разработчика" = "Developer tools";
 "Использование" = "Usage";
 "Используется" = "Used";
@@ -181,6 +198,7 @@
 "Левее в строке меню" = "Move left in the menu bar";
 "Модель:" = "Model:";
 "Можно освободить" = "Can be freed";
+"Мои часовые пояса" = "My time zones";
 "Мощность ANE" = "ANE power";
 "Мощность адаптера:" = "Adapter power:";
 "Мощность" = "Power";
@@ -194,6 +212,7 @@
 "Найти мусор" = "Find junk";
 "Найти, что занимает место" = "Find what takes up space";
 "Настройки строки меню" = "Menu-bar settings";
+"Настройки" = "Settings";
 "Не выключайте Mac. Остановить можно в любой момент." = "Do not turn off the Mac. You can stop at any moment.";
 "Не получилось" = "Something went wrong";
 "Не удалять служебные файлы Finder (._*)" = "Do not remove Finder metadata files (._*)";
@@ -209,6 +228,7 @@
 "Нечего чистить: " = "Nothing to clean: ";
 "Ничего не найдено" = "Nothing found";
 "Ничего подозрительного" = "Nothing suspicious";
+"Новая версия Mole GUI и плановая проверка мусора тоже приходят уведомлением: их включают во вкладках «Основные» и «Очистка»." = "A new Mole GUI version and the scheduled junk check also arrive as notifications: turn them on in the «General» and «Cleanup» tabs.";
 "Новые объекты автозапуска" = "New autostart items";
 "Новый объект автозапуска" = "New autostart item";
 "Нормально" = "Fair";
@@ -233,6 +253,7 @@
 "Оперативная память" = "Memory";
 "Оптимизация" = "Optimize";
 "Освободить память" = "Free up memory";
+"Основные" = "General";
 "Остановить" = "Stop";
 "Остатки удалённых программ" = "Leftovers of removed apps";
 "Остатки" = "Leftovers";
@@ -244,6 +265,7 @@
 "Открывает Mole GUI из любой программы." = "Opens Mole GUI from any app.";
 "Открыть Мониторинг системы" = "Open Activity Monitor";
 "Открыть Терминал" = "Open Terminal";
+"Открыть белый список" = "Open the whitelist";
 "Открыть файл" = "Open file";
 "Отлично" = "Excellent";
 "Отмена" = "Cancel";
@@ -256,6 +278,7 @@
 "Память, запущенные программы, тяжёлые процессы, автозапуск и обслуживание macOS" = "Memory, running apps, heavy processes, autostart and macOS maintenance";
 "Папка «Загрузки»" = "Downloads folder";
 "Папки и настройки с Bundle ID программ, которых нет на Mac. Отмечайте только знакомое." = "Folders and settings with Bundle IDs of apps that are no longer on this Mac. Check only what you recognise.";
+"Папки и файлы, которые очистка и удаление программ не трогают никогда, настраиваются в белом списке Mole." = "Folders and files that cleaning and uninstalling never touch are set in Mole's whitelist.";
 "Папки сборки старых проектов" = "Build folders of old projects";
 "Папки" = "Folders";
 "Перезапустить" = "Restart";
@@ -274,12 +297,17 @@
 "Подробный журнал Mole" = "Full Mole log";
 "Подсказки Mole" = "Mole's hints";
 "Поиск…" = "Search…";
+"Пока пусто: добавьте города из списка справа." = "Empty for now: add cities from the list on the right.";
 "Показатели в строке меню вместо Stats. Нажмите на показатель в строке меню — откроются подробности." = "Menu-bar indicators instead of Stats. Click an indicator in the menu bar to see details.";
 "Показатели остаются в строке меню" = "The indicators stay in the menu bar";
+"Показатели" = "Indicators";
 "Показать в Finder" = "Show in Finder";
 "Показывать значок в Dock, пока открыто окно" = "Show a Dock icon while the window is open";
 "Показывать и программы, которые обновляются сами (Brave, Telegram…)" = "Also show apps that update themselves (Brave, Telegram…)";
+"Показываются в окне часов в строке меню. Карандаш — своё название, стрелки — порядок." = "Shown in the clock popup in the menu bar. Pencil — your own name, arrows — order.";
+"Показываются в окне часов в строке меню. Название можно поменять, порядок — стрелками." = "Shown in the clock popup in the menu bar. You can rename them and change the order with the arrows.";
 "Пользователь:" = "User:";
+"Пороги показателей" = "Indicator thresholds";
 "Правее в строке меню" = "Move right in the menu bar";
 "Предпросмотр в Терминале" = "Preview in Terminal";
 "Предпросмотр старше 20 минут — найдите заново перед удалением." = "The preview is older than 20 minutes — search again before removing.";
@@ -291,6 +319,7 @@
 "Проверить заново" = "Check again";
 "Проверить сейчас" = "Check now";
 "Проверить" = "Check";
+"Проверка мусора" = "Junk check";
 "Проверьте незнакомые и без подписи" = "Check unfamiliar and unsigned ones";
 "Проверьте: %lld" = "Check: %lld";
 "Проверять автоматически" = "Check automatically";
@@ -333,6 +362,7 @@
 "Свободно:" = "Idle:";
 "Свободное место за 30 дней" = "Free space over 30 days";
 "Свой цвет" = "Custom color";
+"Своё название" = "Own name";
 "Сегодня загружено:" = "Downloaded today:";
 "Сегодня отдано:" = "Uploaded today:";
 "Сейчас идёт очистка: изменения будут доступны после неё." = "A cleanup is running: changes will be possible after it.";
@@ -351,6 +381,7 @@
 "Скрытая команда в base64" = "Hidden command in base64";
 "Скрытая программа" = "Hidden program";
 "Следы заражения" = "Infection traces";
+"Слежение за автозапуском и Корзиной — в Настройках" = "Autostart and Trash watching — in Settings";
 "Слежение" = "Watching";
 "Сначала откройте предпросмотр в Терминале" = "Open the preview in Terminal first";
 "Сначала предпросмотр, удаление только после вашего подтверждения" = "Preview first, removal only after you confirm";
@@ -370,6 +401,7 @@
 "Текст" = "Text";
 "Температура" = "Temperature";
 "Температура:" = "Temperature:";
+"Тихий океан" = "Pacific";
 "Только журналы и кэши внутри Application Support. Документы и настройки не трогаются." = "Only logs and caches inside Application Support. Documents and settings are not touched.";
 "Только от сети. Mole ищет мусор и присылает уведомление; удаляете вы сами." = "On power only. Mole looks for junk and sends a notification; you remove it yourself.";
 "Только просмотр, ничего не удаляется." = "Preview only, nothing is removed.";
@@ -417,6 +449,8 @@
 "Часовые пояса" = "Time zones";
 "Частота" = "Frequency";
 "Часть папок macOS не дала прочитать" = "macOS did not allow reading some folders";
+"Часы в строке меню" = "Clock in the menu bar";
+"Часы и пояса" = "Clock and time zones";
 "Часы" = "Clock";
 "Чтение" = "Read";
 "Что занимает место. Лишнее можно отправить в Корзину — после подтверждения." = "What takes up space. Anything unneeded can go to the Trash — after you confirm.";
@@ -429,8 +463,8 @@
 "Ширину и размер цифр отдельного раздела меняйте на его карточке выше." = "Change the width and digit size of a single section on its card above.";
 "Энергоэффективные ядра:" = "Efficiency cores:";
 "Язык интерфейса" = "Interface language";
-"Язык интерфейса. Приложение перезапустится, показатели в строке меню вернутся через пару секунд." = "Interface language. The app restarts; the menu-bar indicators come back in a couple of seconds.";
 "Язык" = "Language";
+"Язык, запуск, показатели в строке меню, часы, уведомления и очистка" = "Language, launch, menu-bar indicators, clock, notifications and cleanup";
 "выкл" = "off";
 "данные Claude" = "Claude data";
 "защищено" = "protected";

@@ -188,6 +188,7 @@ final class Watchers: NSObject, ObservableObject, UNUserNotificationCenterDelega
                 AppDelegate.shared?.uninstall.tab = .orphans
                 AppDelegate.shared?.uninstall.scanOrphans()
             case "autostart": AppBridge.showMain(.optimize)
+            case "menubar": AppBridge.showSettings(.general)
             case "clean": AppBridge.showMain(.clean)
             case "update":
                 if let s = response.notification.request.content.userInfo["url"] as? String, let u = URL(string: s) {

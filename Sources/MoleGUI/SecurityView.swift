@@ -21,7 +21,13 @@ struct SecurityView: View {
                 ThreatsCard()
                 HStack(alignment: .top, spacing: 14) {
                     appsCard
-                    VStack(spacing: 14) { watchCard; downloadsCard }
+                    VStack(spacing: 14) {
+                        downloadsCard
+                        Button { AppBridge.showSettings(.notifications) } label: {
+                            Label("Слежение за автозапуском и Корзиной — в Настройках", systemImage: "eye")
+                        }
+                        .buttonStyle(PillButtonStyle(tint: Screen.security.tint))
+                    }
                 }
             }
             .padding(24)
@@ -88,29 +94,6 @@ struct SecurityView: View {
                 Text("Программа без подписи или отклонённая Gatekeeper — повод проверить, откуда она взялась.")
                     .font(.caption).foregroundStyle(.white.opacity(0.5))
             }
-        }
-    }
-
-    var watchCard: some View {
-        Card {
-            VStack(alignment: .leading, spacing: 8) {
-                Label("Слежение", systemImage: "eye").font(.headline).foregroundStyle(Screen.security.tint)
-                Toggle(isOn: $watchers.watchAutostart) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Новые объекты автозапуска")
-                        Text("Уведомление, когда в LaunchAgents или LaunchDaemons появляется новый файл — так ставятся и программы, и вирусы.")
-                            .font(.caption).foregroundStyle(.white.opacity(0.55))
-                    }
-                }
-                Toggle(isOn: $watchers.watchTrash) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Программы в Корзине")
-                        Text("Когда программу перетащили в Корзину, Mole GUI предложит найти её остатки.")
-                            .font(.caption).foregroundStyle(.white.opacity(0.55))
-                    }
-                }
-            }
-            .toggleStyle(.switch)
         }
     }
 

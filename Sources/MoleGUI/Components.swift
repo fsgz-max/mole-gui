@@ -2,7 +2,7 @@ import SwiftUI
 import AppKit
 
 enum Screen: String, CaseIterable, Identifiable {
-    case overview, clean, optimize, analyze, uninstall, status, menubar, security, whitelist
+    case overview, clean, optimize, analyze, uninstall, status, security, whitelist, settings
     var id: String { rawValue }
 
     var title: String {
@@ -13,9 +13,9 @@ enum Screen: String, CaseIterable, Identifiable {
         case .analyze: return "Анализ места"
         case .uninstall: return "Удаление программ"
         case .status: return "Состояние системы"
-        case .menubar: return "Строка меню"
         case .security: return "Безопасность"
         case .whitelist: return "Белый список"
+        case .settings: return "Настройки"
         }
     }
 
@@ -27,9 +27,9 @@ enum Screen: String, CaseIterable, Identifiable {
         case .analyze: return "chart.pie.fill"
         case .uninstall: return "xmark.app.fill"
         case .status: return "waveform.path.ecg"
-        case .menubar: return "menubar.rectangle"
         case .security: return "lock.shield.fill"
         case .whitelist: return "checklist"
+        case .settings: return "gearshape.fill"
         }
     }
 
@@ -41,9 +41,9 @@ enum Screen: String, CaseIterable, Identifiable {
         case .analyze: return Color(hex: 0xFF9F45)
         case .uninstall: return Color(hex: 0x4F8CFF)
         case .status: return Color(hex: 0xFF5C8A)
-        case .menubar: return Color(hex: 0x3CC8E8)
         case .security: return Color(hex: 0xFF6B6B)
         case .whitelist: return Color(hex: 0x7CE38B)
+        case .settings: return Color(hex: 0x3CC8E8)
         }
     }
 
@@ -55,9 +55,9 @@ enum Screen: String, CaseIterable, Identifiable {
         case .analyze: return [Color(hex: 0x2A0F2E), Color(hex: 0x6A2347), Color(hex: 0xB5513B)]
         case .uninstall: return [Color(hex: 0x0B1530), Color(hex: 0x14306B), Color(hex: 0x2257B5)]
         case .status: return [Color(hex: 0x220A1E), Color(hex: 0x4F1240), Color(hex: 0x8C1F5A)]
-        case .menubar: return [Color(hex: 0x061A24), Color(hex: 0x0C3A4F), Color(hex: 0x15708A)]
         case .security: return [Color(hex: 0x1F0A0C), Color(hex: 0x4A1418), Color(hex: 0x86232A)]
         case .whitelist: return [Color(hex: 0x081C10), Color(hex: 0x12402A), Color(hex: 0x1E6E45)]
+        case .settings: return [Color(hex: 0x061A24), Color(hex: 0x0C3A4F), Color(hex: 0x15708A)]
         }
     }
 }

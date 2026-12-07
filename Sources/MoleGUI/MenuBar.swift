@@ -170,7 +170,7 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
     }
 
     @objc private func menuOpenApp() { AppBridge.showMain(AppDelegate.shared?.app.screen ?? .overview) }
-    @objc private func menuOpenSettings() { AppBridge.showMain(.menubar) }
+    @objc private func menuOpenSettings() { AppBridge.showSettings(.menubar) }
     @objc private func menuQuit() { AppDelegate.shared?.quitForReal() }
 
     @objc private func clickedCombined(_ sender: NSStatusBarButton) {

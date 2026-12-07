@@ -296,3 +296,27 @@ struct UpdateTests {
         #expect(!UpdateChecker.isNewer("1.0.0", than: "1.1.0"))
     }
 }
+
+@Suite("World time zones")
+struct TimeZoneTests {
+    @Test func listCoversTheWorld() {
+        let all = WorldZones.all
+        #expect(all.count > 300)
+        #expect(all.contains { $0.id == "Asia/Tokyo" })
+        #expect(all.contains { $0.id == "UTC" })
+        #expect(Set(all.map(\.region)).isSuperset(of: ["Europe", "Asia", "America", "Africa", "Pacific"]))
+    }
+
+    @Test func offsetsAndSearch() {
+        #expect(WorldZones.offsetText(0) == "UTC")
+        #expect(WorldZones.offsetText(3 * 3600) == "UTC+3")
+        #expect(WorldZones.offsetText(5 * 3600 + 1800) == "UTC+5:30")
+        #expect(WorldZones.offsetText(-4 * 3600) == "UTC−4")
+        let tokyo = WorldZones.all.first { $0.id == "Asia/Tokyo" }!
+        #expect(WorldZones.matches(tokyo, "tokyo"))
+        #expect(WorldZones.matches(tokyo, "+9"))
+        #expect(WorldZones.matches(tokyo, "utc+9"))
+        #expect(!WorldZones.matches(tokyo, "+3"))
+        #expect(WorldZones.title("Asia/Tokyo", custom: ["Asia/Tokyo": "Офис"]) == "Офис")
+    }
+}

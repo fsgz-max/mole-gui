@@ -20,6 +20,8 @@ final class MonitorSettings: ObservableObject {
     @Published var clockSeconds: Bool { didSet { save() } }
     @Published var clockDate: Bool { didSet { save() } }
     @Published var zones: [String] { didSet { save() } }
+    /// Own names for zones in the clock popup, e.g. "Мама" for Asia/Novosibirsk.
+    @Published var zoneNames: [String: String] = [:] { didSet { save() } }
     @Published var combined: Bool { didSet { save() } }
     @Published var smoothCharts: Bool { didSet { save() } }
     @Published var order: [MonitorModule] { didSet { save() } }
@@ -41,12 +43,6 @@ final class MonitorSettings: ObservableObject {
     @Published var moduleWidth: [MonitorModule: Double] = [:] { didSet { save() } }      // pt added to one module
     @Published var moduleValueSize: [MonitorModule: Double] = [:] { didSet { save() } }  // 0 = as all
 
-    static let zoneChoices: [(String, String)] = [
-        ("Europe/Moscow", "Москва"), ("Europe/Kyiv", "Киев"), ("Europe/London", "Лондон"),
-        ("Europe/Berlin", "Берлин"), ("America/New_York", "Нью-Йорк"), ("America/Los_Angeles", "Лос-Анджелес"),
-        ("Asia/Dubai", "Дубай"), ("Asia/Tokyo", "Токио"), ("UTC", "UTC"),
-    ]
-
     private var loading = true
     /// Off in developer previews, so trying looks never changes the user's saved settings.
     var persist = true
@@ -63,6 +59,7 @@ final class MonitorSettings: ObservableObject {
         clockSeconds = d.bool(forKey: "monitor.clockSeconds")
         clockDate = d.object(forKey: "monitor.clockDate") as? Bool ?? true
         zones = d.stringArray(forKey: "monitor.zones") ?? ["Europe/Moscow", "UTC"]
+        zoneNames = d.dictionary(forKey: "monitor.zoneNames") as? [String: String] ?? [:]
         combined = d.object(forKey: "monitor.combined") as? Bool ?? true
         smoothCharts = d.object(forKey: "monitor.smoothCharts") as? Bool ?? true
         let savedOrder = (d.stringArray(forKey: "monitor.order") ?? []).compactMap(MonitorModule.init(rawValue:))
@@ -155,6 +152,7 @@ final class MonitorSettings: ObservableObject {
         d.set(clockSeconds, forKey: "monitor.clockSeconds")
         d.set(clockDate, forKey: "monitor.clockDate")
         d.set(zones, forKey: "monitor.zones")
+        d.set(zoneNames, forKey: "monitor.zoneNames")
         d.set(combined, forKey: "monitor.combined")
         d.set(smoothCharts, forKey: "monitor.smoothCharts")
         d.set(order.map(\.rawValue), forKey: "monitor.order")
