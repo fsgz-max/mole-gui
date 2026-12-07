@@ -111,6 +111,7 @@ struct VersionFooter: View {
                 .buttonStyle(.plain).foregroundStyle(Color(hex: 0x2FD39A))
                 .help("Откроется Терминал с командой brew upgrade mole.")
             }
+            LanguageMenu()
             Label(app.moleVersion.map { "Mole \($0)" } ?? "Mole", systemImage: "terminal")
             Text("Mole GUI \(UpdateChecker.current) · \(Mole.path ?? "Mole не установлен")").foregroundStyle(.tertiary)
         }
@@ -168,10 +169,7 @@ struct LanguageRow: View {
                 Text(verbatim: "English").tag("en")
             }
             .labelsHidden().frame(width: 150)
-            .onChange(of: choice) { _, v in
-                if v == "system" { UserDefaults.standard.removeObject(forKey: "AppleLanguages") }
-                else { UserDefaults.standard.set([v], forKey: "AppleLanguages") }
-            }
+            .onChange(of: choice) { _, v in LanguageRow.save(v) }
             if choice != LanguageRow.launched {
                 Button("Перезапустить") { LanguageRow.relaunch() }.buttonStyle(PillButtonStyle(prominent: true))
             }
@@ -181,6 +179,15 @@ struct LanguageRow: View {
     /// The choice at launch: the picker shows «Перезапустить» only after a change.
     static let launched = current
 
+    static func save(_ v: String) {
+        if v == "system" { UserDefaults.standard.removeObject(forKey: "AppleLanguages") }
+        else { UserDefaults.standard.set([v], forKey: "AppleLanguages") }
+    }
+
+    static func name(_ v: String) -> String {
+        switch v { case "ru": return "Русский"; case "en": return "English"; default: return "Как в системе" }
+    }
+
     static func relaunch() {
         let url = Bundle.main.bundleURL
         // The new copy starts after this one has quit, so the menu-bar items do not appear twice.
@@ -189,5 +196,31 @@ struct LanguageRow: View {
         task.arguments = ["-c", "sleep 1; /usr/bin/open -n \"$0\"", url.path]
         try? task.run()
         AppDelegate.shared?.quitForReal()
+    }
+}
+
+/// Globe button at the bottom of the sidebar: pick the language, the app restarts in it.
+struct LanguageMenu: View {
+    var body: some View {
+        Menu {
+            ForEach(["system", "ru", "en"], id: \.self) { v in
+                Button {
+                    guard v != LanguageRow.current else { return }
+                    LanguageRow.save(v)
+                    LanguageRow.relaunch()
+                } label: {
+                    if v == LanguageRow.current { Label(v == "system" ? LocalizedStringKey("Как в системе") : LocalizedStringKey(LanguageRow.name(v)), systemImage: "checkmark") }
+                    else if v == "system" { Text("Как в системе") }
+                    else { Text(verbatim: LanguageRow.name(v)) }
+                }
+            }
+        } label: {
+            Label {
+                Text("Язык") + Text(verbatim: ": ") + (LanguageRow.current == "system" ? Text("Как в системе") : Text(verbatim: LanguageRow.name(LanguageRow.current)))
+            } icon: { Image(systemName: "globe") }
+        }
+        .menuStyle(.borderlessButton)
+        .fixedSize()
+        .help("Язык интерфейса. Приложение перезапустится, показатели в строке меню вернутся через пару секунд.")
     }
 }

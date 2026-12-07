@@ -429,6 +429,8 @@
 "Ширину и размер цифр отдельного раздела меняйте на его карточке выше." = "Change the width and digit size of a single section on its card above.";
 "Энергоэффективные ядра:" = "Efficiency cores:";
 "Язык интерфейса" = "Interface language";
+"Язык интерфейса. Приложение перезапустится, показатели в строке меню вернутся через пару секунд." = "Interface language. The app restarts; the menu-bar indicators come back in a couple of seconds.";
+"Язык" = "Language";
 "выкл" = "off";
 "данные Claude" = "Claude data";
 "защищено" = "protected";
