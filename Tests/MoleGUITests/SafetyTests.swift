@@ -149,3 +149,41 @@ struct GraphiteDataTests {
         #expect(byMemory.first?.memory == UInt64(535184 + 107648 + 267648) * 1024)
     }
 }
+
+@Suite("Setup on a fresh Mac")
+struct SetupTests {
+    @Test func onlyHomebrewsOwnPackageIsTaken() {
+        let official = #"{"tag_name":"7.0.21","assets":[{"name":"Homebrew-7.0.21.tar.gz","browser_download_url":"https://github.com/Homebrew/brew/releases/download/7.0.21/x.tar.gz"},{"name":"Homebrew.pkg","browser_download_url":"https://github.com/Homebrew/brew/releases/download/7.0.21/Homebrew.pkg"}]}"#
+        let asset = Setup.pkgAsset(fromRelease: Data(official.utf8))
+        #expect(asset?.name == "Homebrew.pkg")
+        #expect(asset?.url.absoluteString == "https://github.com/Homebrew/brew/releases/download/7.0.21/Homebrew.pkg")
+        let foreign = #"{"assets":[{"name":"Homebrew.pkg","browser_download_url":"https://example.com/Homebrew.pkg"}]}"#
+        #expect(Setup.pkgAsset(fromRelease: Data(foreign.utf8)) == nil)
+        #expect(Setup.pkgAsset(fromRelease: Data("not json".utf8)) == nil)
+    }
+
+    @Test func signatureNeedsAnAppleIssuedInstallerCertificate() {
+        let good = """
+        Package "Homebrew.pkg":
+           Status: signed by a developer certificate issued by Apple for distribution
+           Notarization: trusted by the Apple notary service
+           Certificate Chain:
+            1. Developer ID Installer: Example (ABCDE12345)
+        """
+        #expect(Setup.signatureLooksValid(good))
+        #expect(!Setup.signatureLooksValid("Status: no signature"))
+        #expect(!Setup.signatureLooksValid("Status: signed by a certificate trusted by Mac OS X\n 1. Example"))
+    }
+
+    @Test func toolsMessageIsRecognised() {
+        #expect(Setup.needsTools("Error: Xcode alone is not sufficient on Sonoma.\nInstall the Command Line Tools:\n  xcode-select --install"))
+        #expect(!Setup.needsTools("==> Pouring mole--1.76.0.bottle.tar.gz"))
+    }
+
+    @Test func homebrewRunsThroughTheSameRunner() async {
+        guard let brew = Setup.brewPath() else { return }   // no Homebrew on this machine
+        let out = await MoleJob(args: ["--version"], executable: brew, extraEnvironment: ["HOMEBREW_NO_ENV_HINTS": "1"]).run()
+        #expect(out.ok)
+        #expect(out.stdout.hasPrefix("Homebrew "))
+    }
+}

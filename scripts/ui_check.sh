@@ -16,6 +16,7 @@ shot() { # name, delay, args…
 for s in overview clean optimize analyze uninstall status security whitelist settings; do shot "screen-$s" 4 --screen "$s"; done
 for t in projects installers slim history; do shot "clean-$t" 10 --screen clean --clean-tab "$t"; done
 for t in general menubar clock notifications cleanup; do shot "settings-$t" 4 --settings-tab "$t"; done
+for st in fresh mole failed; do shot "setup-$st" 3 --setup-demo "$st"; done   # the fresh-Mac setup, drawn only
 fail=0
 for f in "$OUT"/*.overflow.txt; do [ -e "$f" ] || continue; echo "FAIL $(basename "$f" .png.overflow.txt): $(cat "$f")"; fail=1; done
 [ $fail = 0 ] && echo "All screens fit their window." || exit 1

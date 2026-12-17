@@ -22,6 +22,21 @@ enum LaunchOptions {
         if has("--orphans") { uninstall.tab = .orphans }
         if has("--updates") { uninstall.tab = .updates }
         if has("--map") { analyze.mapMode = true }
+        // Developer check: the setup screen in a given state (fresh, download, mole, tools, failed, done); nothing is installed.
+        if let state = value("--setup-demo"), let setup = AppDelegate.shared?.setup {
+            app.moleMissing = true
+            setup.demo = true
+            setup.brew = ["fresh", "download"].contains(state) ? nil : "/opt/homebrew/bin/brew"
+            setup.mole = state == "done" ? "/opt/homebrew/bin/mo" : nil
+            switch state {
+            case "download": setup.step = .downloading(0.42); setup.log = ["Скачиваю Homebrew.pkg с github.com…"]
+            case "mole": setup.step = .installingMole; setup.log = ["brew install mole", "==> Fetching mole", "==> Pouring mole--1.76.0.arm64_golden_gate.bottle.tar.gz"]
+            case "tools": setup.step = .waitingForTools
+            case "failed": setup.step = .failed("Homebrew не смог поставить Mole. Подробности — в журнале ниже.")
+            case "done": setup.step = .done
+            default: setup.step = .idle
+            }
+        }
         // Developer check: show the «Освободить память» plan. Nothing is closed without pressing its button.
         if has("--free-plan") { app.screen = .optimize; AppDelegate.shared?.optimize.openFree() }
         // Developer check of the closing itself on one app the developer opened (e.g. Calculator); no purge, nothing remembered.

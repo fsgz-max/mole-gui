@@ -63,14 +63,20 @@ final class MoleJob: @unchecked Sendable {
     }
 
     let args: [String]
+    /// Another program than `mo` (Homebrew for the setup); nil runs Mole.
+    let executable: String?
+    let extraEnvironment: [String: String]
     /// Called on the main thread with each line of output.
     private let onLine: (@MainActor @Sendable (String) -> Void)?
     private var process: Process?
     private let lock = NSLock()
     private var cancelled = false
 
-    init(args: [String], onLine: (@MainActor @Sendable (String) -> Void)? = nil) {
+    init(args: [String], executable: String? = nil, extraEnvironment: [String: String] = [:],
+         onLine: (@MainActor @Sendable (String) -> Void)? = nil) {
         self.args = args
+        self.executable = executable
+        self.extraEnvironment = extraEnvironment
         self.onLine = onLine
     }
 
@@ -94,13 +100,13 @@ final class MoleJob: @unchecked Sendable {
     }
 
     private func runBlocking() -> Mole.Output {
-        guard let exe = Mole.path else {
+        guard let exe = executable ?? Mole.path else {
             return .init(status: 127, stdout: "", stderr: "Mole не найден. Установите: brew install mole")
         }
         let p = Process()
         p.executableURL = URL(fileURLWithPath: exe)
         p.arguments = args
-        p.environment = Mole.environment
+        p.environment = Mole.environment.merging(extraEnvironment) { $1 }
         p.currentDirectoryURL = URL(fileURLWithPath: NSHomeDirectory())
         p.standardInput = FileHandle.nullDevice
         let outPipe = Pipe(), errPipe = Pipe()

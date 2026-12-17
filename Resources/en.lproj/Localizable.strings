@@ -637,3 +637,32 @@
 "Тёмное" = "Dark";
 "Светлое" = "Light";
 "Окна в строке меню всегда тёмные, как сама строка меню." = "Menu bar popups are always dark, like the menu bar itself.";
+
+/* Setup on a fresh Mac */
+"Подготовка Mole GUI" = "Setting up Mole GUI";
+"Для очистки нужен Mole — бесплатная программа из Homebrew. Показатели в строке меню работают и без него." = "Cleaning needs Mole, a free program from Homebrew. The menu bar indicators work without it.";
+"Инструменты Apple для разработчиков" = "Apple developer tools";
+"Нажмите «Установить» в окне macOS. Потом Mole поставится сам." = "Click Install in the macOS window. Mole installs right after.";
+"Всё готово" = "All set";
+"Установить всё" = "Install everything";
+"Попробовать ещё раз" = "Try again";
+"В Терминале" = "In Terminal";
+"То же самое, но командами в Терминале" = "The same, with commands in Terminal";
+"Пароль администратора, если он нужен, спрашивает сама macOS в окне установщика. Mole GUI его не видит и не хранит. Скачивается только официальный установщик Homebrew с github.com/Homebrew/brew, и перед открытием проверяется его подпись." = "If an administrator password is needed, macOS asks for it in the installer window. Mole GUI neither sees nor stores it. Only Homebrew's official installer from github.com/Homebrew/brew is downloaded, and its signature is checked before it opens.";
+"Журнал установки" = "Install log";
+"Скачиваю Homebrew…" = "Downloading Homebrew…";
+"Проверяю подпись…" = "Checking the signature…";
+"Жду, пока установится Homebrew…" = "Waiting for Homebrew to install…";
+"Ставлю Mole…" = "Installing Mole…";
+"Жду инструменты Apple…" = "Waiting for Apple's tools…";
+"Менеджер программ для macOS. Ставится официальным установщиком." = "The package manager for macOS. Installed with its official installer.";
+"Проверяется подпись установщика…" = "Checking the installer's signature…";
+"Пройдите шаги в окне установщика macOS: он спросит пароль сам." = "Follow the macOS installer window: it asks for the password itself.";
+"Идёт установка в Терминале: пароль вводится там." = "Installing in Terminal: the password is typed there.";
+"Установлен" = "Installed";
+"Устанавливается командой brew install mole…" = "Installing with brew install mole…";
+"Поставится сразу после Homebrew, пароль не нужен." = "Installs right after Homebrew, no password needed.";
+"Команда brew install mole, пароль не нужен." = "brew install mole, no password needed.";
+"Подпись установщика не прошла проверку macOS. Он удалён и не открывался." = "The installer's signature failed the macOS check. It was deleted and never opened.";
+"Не нашёл установщик .pkg в выпуске Homebrew. Можно поставить через Терминал." = "No .pkg installer in Homebrew's release. You can install through Terminal.";
+"Homebrew не смог поставить Mole. Подробности — в журнале ниже." = "Homebrew could not install Mole. Details are in the log below.";

@@ -100,6 +100,17 @@ enum TerminalLauncher {
         run(name: "mole-install", body: "brew install mole")
     }
 
+    /// Intel Macs (Homebrew's .pkg is for Apple Silicon only): Homebrew's own install script, then Mole.
+    /// The script asks for the administrator password here, in Terminal; the app never sees it.
+    static func installHomebrewAndMole() {
+        run(name: "homebrew-install", body: """
+        echo "Установка Homebrew официальным скриптом с github.com/Homebrew/install."
+        echo "Пароль администратора спросит установщик здесь, в Терминале. Mole GUI его не видит."
+        echo
+        /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)" && brew install mole
+        """)
+    }
+
     private static func run(name: String, body: String) {
         let dir = Whitelist.supportDir
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)

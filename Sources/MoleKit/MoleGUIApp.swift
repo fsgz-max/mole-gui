@@ -26,6 +26,7 @@ public struct MoleGUIApp: App {
                 .environmentObject(delegate.brew)
                 .environmentObject(delegate.tools)
                 .environmentObject(delegate.updates)
+                .environmentObject(delegate.setup)
                 .frame(minWidth: 1060, minHeight: 700)
                 .onAppear {
                     LaunchOptions.apply(app: delegate.app, clean: delegate.clean, analyze: delegate.analyze, uninstall: delegate.uninstall)
@@ -64,6 +65,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     lazy var brew = BrewModel()
     lazy var tools = MoleToolsModel()
     lazy var updates = UpdateChecker()
+    /// Homebrew and Mole on a fresh Mac; when Mole appears the app opens as usual.
+    lazy var setup = makeSetup()
+
+    private func makeSetup() -> SetupModel {
+        let m = SetupModel()
+        m.onReady = { [weak self] in
+            guard let self else { return }
+            self.app.moleMissing = false
+            Task { @MainActor in self.app.moleVersion = await Mole.version() }
+        }
+        return m
+    }
     lazy var monitorSettings = MonitorSettings()
     /// Only for the menu-bar settings preview and the history cards; the real monitor runs in the agent.
     lazy var monitor = SystemMonitor(settings: monitorSettings)
@@ -177,6 +190,7 @@ final class AppState: ObservableObject {
 
 struct RootView: View {
     @EnvironmentObject var app: AppState
+    @EnvironmentObject var setup: SetupModel
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage(Appearance.key) private var appearance = Appearance.system.rawValue
     @Environment(\.openWindow) private var openWindow
@@ -189,7 +203,7 @@ struct RootView: View {
             ZStack {
                 ScreenBackground(screen: app.screen)
                 if app.moleMissing {
-                    MissingMoleView()
+                    SetupView(model: setup)
                 } else {
                     Group {
                         switch app.screen {
@@ -310,21 +324,6 @@ struct SidebarRow: View {
         .help(Text(loc: screen.title) + Text(verbatim: "  \(screen.shortcutText)"))
         .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityHint(Text(screen.shortcutText))
-    }
-}
-
-struct MissingMoleView: View {
-    var body: some View {
-        VStack(spacing: 16) {
-            Image(systemName: "shippingbox").font(.system(size: 56))
-            Text("Mole не установлен").font(.title.bold())
-            Text("Приложение — оболочка для консольной программы Mole. Установите её через Homebrew:")
-                .foregroundStyle(Theme.secondary)
-            Text("brew install mole").font(.system(.title3, design: .monospaced)).textSelection(.enabled)
-                .padding(10).background(RoundedRectangle(cornerRadius: 8).fill(Theme.raised))
-            Button("Установить в Терминале") { TerminalLauncher.installMole() }.buttonStyle(PillButtonStyle())
-        }
-        .foregroundStyle(Theme.text)
     }
 }
 
