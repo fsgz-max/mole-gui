@@ -1,0 +1,65 @@
+
+Clean Your Mac
+
+Dry Run Mode, Preview only, no deletions
+
+◎ System caches need sudo, run sudo -v && mo clean --dry-run for full preview
+
+⚙ Apple Silicon | Free space: 260.91GB
+⚙ Whitelist: 28 core patterns active
+
+➤ User essentials
+  ○ User app cache · 2 items, 5.0MB dry
+  ○ User app logs · 401KB dry
+  ○ Trash · would empty, 1 item
+
+➤ App caches
+  ✓ Nothing to clean
+
+➤ Browsers
+  ○ Chrome cache · 1.5MB dry
+
+➤ Cloud & Office
+  ✓ Nothing to clean
+
+➤ Developer tools
+  ○ npm cache · would clean
+  ○ npm logs · 4KB dry
+  ○ pnpm cache · would clean
+  ○ uv cache · would clean
+  ○ Clang module cache · 222.0MB dry
+
+➤ Apps & utilities
+  ✓ Nothing to clean
+
+➤ Virtualization
+  ✓ Nothing to clean
+
+➤ Application Support
+  ✓ Nothing to clean
+
+➤ App leftovers
+  ✓ Nothing to clean
+
+➤ Apple Silicon updates
+  ✓ Nothing to clean
+
+➤ Device backups & firmware
+  ✓ Nothing to clean
+
+➤ Time Machine
+  ✓ Nothing to clean
+
+➤ Large files
+  ✓ Nothing to clean
+
+➤ Project artifacts
+  ✓ Nothing to clean
+
+
+======================================================================
+Dry run complete - no changes made
+Potential space: 229.4MB · 7 items
+Detailed file list: {HOME}/.config/mole/clean-list.txt
+======================================================================
+

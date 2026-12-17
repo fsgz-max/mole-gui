@@ -19,7 +19,8 @@ fi
 BIN=.build/release/MoleGUI
 APP="build/Mole GUI.app"
 mkdir -p build
-if [ ! -f build/AppIcon.icns ]; then
+# Redrawn when the drawing script changes.
+if [ ! -f build/AppIcon.icns ] || [ scripts/make_icon.swift -nt build/AppIcon.icns ]; then
     swiftc -O scripts/make_icon.swift -o build/make_icon
     build/make_icon build/icon_1024.png
     ICONSET=build/AppIcon.iconset
@@ -36,8 +37,16 @@ cp "$BIN" "$APP/Contents/MacOS/MoleGUI"
 cp Resources/Info.plist "$APP/Contents/Info.plist"
 cp build/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 cp -R Resources/*.lproj "$APP/Contents/Resources/"
+# The menu-bar agent: its own small app inside, so the indicators keep running when the window is closed.
+AGENT="$APP/Contents/Library/LoginItems/Mole GUI Monitor.app"
+mkdir -p "$AGENT/Contents/MacOS" "$AGENT/Contents/Resources"
+cp .build/release/MoleMonitor "$AGENT/Contents/MacOS/MoleMonitor"
+cp Resources/MonitorInfo.plist "$AGENT/Contents/Info.plist"
+cp build/AppIcon.icns "$AGENT/Contents/Resources/AppIcon.icns"
+cp -R Resources/*.lproj "$AGENT/Contents/Resources/"
+codesign --force --sign - --timestamp=none "$AGENT"
 codesign --force --sign - --timestamp=none "$APP"
-codesign --verify --strict "$APP"
+codesign --verify --strict --deep "$APP"
 echo "Built: $APP"
 if [ "$INSTALL" = 1 ]; then
     rm -rf "/Applications/Mole GUI.app"

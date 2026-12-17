@@ -15,7 +15,21 @@ jobs:
           XCODE=$(ls -d /Applications/Xcode*.app | sort -V | tail -1)
           sudo xcode-select -s "$XCODE"
           swift --version
+      - name: Install Mole (official Homebrew package)
+        run: brew install mole
       - name: Build
         run: swift build -c release
+      # The integration test runs real Mole against a fake home folder, previews only: nothing is deleted.
       - name: Test
-        run: swift test
+        run: MOLEGUI_INTEGRATION=1 swift test
+      - name: Build the app
+        run: scripts/build.sh
+      # Opens every screen and tab and fails if a layout wants far more height than the window.
+      - name: Check every screen's layout
+        run: scripts/ui_check.sh build/ui-check
+      - name: Keep the screen pictures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screens
+          path: build/ui-check

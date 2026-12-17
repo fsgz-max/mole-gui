@@ -1,6 +1,6 @@
 import Testing
 import Foundation
-@testable import MoleGUI
+@testable import MoleKit
 
 @Suite("Formats")
 struct FormatTests {
@@ -318,5 +318,80 @@ struct TimeZoneTests {
         #expect(WorldZones.matches(tokyo, "utc+9"))
         #expect(!WorldZones.matches(tokyo, "+3"))
         #expect(WorldZones.title("Asia/Tokyo", custom: ["Asia/Tokyo": "Офис"]) == "Офис")
+    }
+}
+
+@Suite("Memory doctor")
+struct MemoryDoctorTests {
+    @Test func groupsHelpersUnderTheirApp() {
+        #expect(MemoryDoctor.bundleRoot("/Applications/Brave Browser.app/Contents/Frameworks/B.framework/Helpers/Brave Browser Helper (Renderer).app/Contents/MacOS/x")
+                == "/Applications/Brave Browser.app")
+        #expect(MemoryDoctor.bundleRoot("/usr/libexec/mds") == nil)
+        #expect(MemoryDoctor.parseTopSize("608M") == 608 * 1024 * 1024)
+        #expect(MemoryDoctor.parseTopSize("3520K") == 3520 * 1024)
+        #expect(MemoryDoctor.parseTopSize("1.5G") == UInt64(1.5 * 1024 * 1024 * 1024))
+    }
+
+    @Test func verdictFollowsPressure() {
+        var m = MemorySample()
+        m.total = 8_000_000_000; m.app = 2_000_000_000; m.wired = 1_500_000_000; m.compressed = 2_000_000_000
+        m.compressedOriginal = 4_500_000_000; m.used = m.app + m.wired + m.compressed; m.pressure = 1
+        #expect(MemoryDoctor.verdict(m).level == 0)
+        #expect(MemoryDoctor.verdict(m).text.contains("сжимает"))
+        m.pressure = 2
+        #expect(MemoryDoctor.verdict(m).level == 1)
+        m.pressure = 4
+        #expect(MemoryDoctor.verdict(m).level == 2)
+    }
+
+    @Test func adviceNamesTheBrowserAndTheCompressor() {
+        var m = MemorySample()
+        m.total = 8_000_000_000; m.compressed = 2_500_000_000; m.pressure = 2; m.swapUsed = 2_000_000_000
+        let brave = MemoryConsumer(id: "/Applications/Brave Browser.app", name: "Brave Browser", bundlePath: "/Applications/Brave Browser.app",
+                                   bytes: 1_200_000_000, pids: Array(1...12), system: false, note: nil, protectedReason: nil, closable: true)
+        let ids = MemoryDoctor.advice(m, consumers: [brave], uptime: 5 * 86400).map(\.id)
+        #expect(ids.contains("pressure") && ids.contains("browser.Brave Browser") && ids.contains("compressed"))
+        #expect(ids.contains("swap") && ids.contains("uptime") && !ids.contains("ok"))
+        m.pressure = 1; m.compressed = 500_000_000; m.swapUsed = 0
+        #expect(MemoryDoctor.advice(m, consumers: [], uptime: 3600).first?.id == "ok")
+    }
+}
+
+@Suite("Free memory plan")
+struct FreeMemoryTests {
+    let me = "/Applications/Mole GUI.app"
+
+    @Test func keepsSystemUtilitiesAndSecurity() {
+        func d(_ p: String, _ regular: Bool = true, _ id: String? = nil, _ name: String = "") -> FreeMemory.Decision {
+            FreeMemory.classify(path: p, regular: regular, bundleID: id, name: name, selfPath: me, keep: [])
+        }
+        #expect(d(me) == .skip)
+        #expect(d("/Users/x/dev/build/Mole GUI.app", true, "local.molegui") == .skip)
+        #expect(d("/System/Library/CoreServices/Finder.app") == .skip)
+        #expect(d("/System/Applications/Utilities/Terminal.app") == .skip)
+        #expect(d("/System/Applications/Siri AI.app", false) == .skip)
+        #expect(d("/Library/Application Support/Malwarebytes/MBAM/Engine.bundle/Contents/PlugIns/FrontendAgent.app", false, nil, "Агент Malwarebytes") == .skip)
+        #expect(d("/Applications/Brave Browser.app/Contents/Frameworks/X.framework/Helpers/Brave Browser Helper (Aperitif).app", false) == .skip)
+        #expect(d("/Applications/LuLu.app", false, "com.objective-see.lulu.app", "LuLu") == .skip)
+    }
+
+    @Test func offersAppsWithSensibleDefaults() {
+        func d(_ p: String, _ regular: Bool = true, _ id: String? = nil, keep: Set<String> = []) -> FreeMemory.Decision {
+            FreeMemory.classify(path: p, regular: regular, bundleID: id, name: "", selfPath: me, keep: keep)
+        }
+        #expect(d("/Applications/Brave Browser.app", true, "com.brave.Browser") == .offer(kind: .app, defaultOn: true, warning: nil))
+        #expect(d("/System/Applications/Notes.app", true, "com.apple.Notes") == .offer(kind: .app, defaultOn: true, warning: nil))
+        #expect(d("/Applications/Brave Browser.app", true, "com.brave.Browser", keep: ["com.brave.Browser"]) == .offer(kind: .app, defaultOn: false, warning: nil))
+        if case let .offer(_, on, warning) = d("/Applications/Claude.app", true, "com.anthropic.claudefordesktop") {
+            #expect(!on && warning != nil)
+        } else { Issue.record("Claude must be offered, unticked") }
+        #expect(d("/Applications/NotchNook.app", false, "lo.cafe.NotchNook") == .offer(kind: .menuBar, defaultOn: false, warning: nil))
+    }
+
+    @Test func estimate() {
+        var m = MemorySample()
+        m.total = 8_000_000_000; m.used = 6_000_000_000
+        #expect(FreeMemory.estimatePercent(m, freeing: 2_000_000_000) == 50)
+        #expect(FreeMemory.estimatePercent(m, freeing: 9_000_000_000) == 0)
     }
 }

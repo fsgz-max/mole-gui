@@ -1,0 +1,31 @@
+# Mole Cleanup Preview - 2026-12-15 20:24:08
+#
+# How to protect files:
+# 1. Run mo clean --whitelist and press Enter to save your selections
+# 2. Append paths below to ~/.config/mole/whitelist, one per line
+# A saved file replaces optional defaults; built-in safety protections still apply.
+#
+# Example:
+#   /Users/*/Library/Caches/com.example.app
+#
+
+
+=== User essentials ===
+{HOME}/Library/Caches/com.example.alpha  # 2.0MB
+{HOME}/Library/Caches/com.example.beta  # 3.0MB
+{HOME}/Library/Logs/com.example.alpha  # 401KB
+{HOME}/.Trash/old.bin  # 504KB
+
+=== Browsers ===
+{HOME}/Library/Caches/Google/Chrome/Default  # 1.5MB
+
+=== Developer tools ===
+{HOME}/.npm/_logs/debug-0.log  # 4KB
+{USERCACHE}/clang/ModuleCache  # 222.0MB
+
+# ============================================
+# Summary
+# ============================================
+# Potential cleanup: 229.4MB
+# Items: 7
+# Categories: 3
